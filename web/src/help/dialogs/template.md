@@ -262,6 +262,14 @@ Shown for Ansible templates.
 The hosts or groups to run the playbook on, out of the inventory, passed as `--limit`. Each chip
 is one pattern, for example `web` or `db01`; leave the list empty to run on every host.
 
+A numeric range in square brackets is expanded against the real hosts of the inventory before the
+task starts, so `web[01:03].example.com` runs on `web01.example.com`, `web02.example.com` and
+`web03.example.com` — never only the two end hosts. `[start:end:step]` takes a step, and a leading
+zero on the start keeps the width (`[08:10]` gives `08`, `09`, `10`). Every name a range expands to
+must exist in the inventory: an out-of-range or malformed expression is rejected before the
+playbook runs. Patterns without brackets, such as a group name or `web*`, are passed to Ansible
+unchanged.
+
 ## Tags {#templateForm-tags}
 
 Shown for Ansible templates.

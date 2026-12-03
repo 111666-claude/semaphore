@@ -627,13 +627,13 @@ func (t *LocalExecutor) getPlaybookArgs(username string, incomingVersion *string
 		return
 	}
 
-	var limit string
+	var limitPatterns []string
 	var tags string
 	var skipTags string
 
 	// Fill fields from template
 	if len(tplParams.Limit) > 0 {
-		limit = strings.Join(tplParams.Limit, ",")
+		limitPatterns = tplParams.Limit
 	}
 
 	if len(tplParams.Tags) > 0 {
@@ -647,7 +647,7 @@ func (t *LocalExecutor) getPlaybookArgs(username string, incomingVersion *string
 	// Fill fields from task
 
 	if tplParams.AllowOverrideLimit && params.Limit != nil {
-		limit = strings.Join(params.Limit, ",")
+		limitPatterns = params.Limit
 	}
 
 	if tplParams.AllowOverrideTags && params.Tags != nil {
@@ -660,8 +660,19 @@ func (t *LocalExecutor) getPlaybookArgs(username string, incomingVersion *string
 
 	// Add final args
 
-	if limit != "" {
-		templateArgs = append(templateArgs, "--limit="+limit)
+	if len(limitPatterns) > 0 {
+		// Expand numeric ranges against the real inventory hosts before the
+		// playbook starts: an out-of-range or invalid expression fails the task
+		// here instead of being handed to Ansible as another pattern that
+		// silently matches only part of the range. Plain patterns pass through.
+		limit, limitErr := resolveLimit(limitPatterns, t.Inventory, inventoryFile)
+		if limitErr != nil {
+			err = limitErr
+			return
+		}
+		if limit != "" {
+			templateArgs = append(templateArgs, "--limit="+limit)
+		}
 	}
 
 	if tags != "" {

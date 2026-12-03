@@ -71,6 +71,11 @@ The hosts or groups of the inventory the playbook runs on, one pattern per chip,
 `web` or `10.0.0.11`. Semaphore passes them as `--limit` joined by commas. The list starts with
 the limit of the template. Remove every chip to run on all the hosts of the inventory.
 
+A numeric range in square brackets, for example `web[01:03].example.com`, is expanded against the
+real inventory hosts before the task starts and runs on every host it denotes, not only the ends.
+An out-of-range or malformed range is rejected before the playbook runs; a pattern without brackets
+is passed to Ansible unchanged.
+
 ## Tags {#taskParams-tags}
 
 Shown for an Ansible template that allows overriding the tags.
