@@ -92,6 +92,15 @@ empezar con una respuesta vacía.
 Solo el diálogo de la tarea rellena el valor predeterminado. Una tarea iniciada de otra forma, a
 través de la API por ejemplo, no recibe ningún valor predeterminado.
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## Requerido {#surveyVarDialog-required}
 
 El diálogo de la tarea no inicia una tarea hasta que la variable tiene una respuesta. Al igual que

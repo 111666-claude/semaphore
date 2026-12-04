@@ -395,12 +395,29 @@ func (t *LocalExecutor) getShellArgs(username string, incomingVersion *string) (
 	// Include extra args from template
 	args = append(args, templateArgs...)
 
-	// Include ExtraVars and Survey Vars
+	// Bool-flag survey vars are delivered as their declared bare CLI flag
+	// (e.g. "--dry-run") when enabled and omitted entirely when disabled; they
+	// must not also be emitted as NAME=value arguments.
+	flagArgs, err := surveyFlagArgs(t.Template.SurveyVars, extraVars)
+	if err != nil {
+		t.Log(err.Error())
+		return nil, err
+	}
+	boolFlagNames := boolFlagSurveyNames(t.Template.SurveyVars)
+
+	// Include ExtraVars and Survey Vars (the legacy NAME=value delivery used
+	// by every other survey type; their rules are unchanged).
 	for name, value := range extraVars {
 		if name != "semaphore_vars" {
+			if _, isBoolFlag := boolFlagNames[name]; isBoolFlag {
+				continue
+			}
 			args = append(args, fmt.Sprintf("%s=%s", name, formatVarValue(value)))
 		}
 	}
+
+	// Append the enabled boolean flags in template declaration order.
+	args = append(args, flagArgs...)
 
 	// Include extra args from task
 	args = append(args, taskArgs...)

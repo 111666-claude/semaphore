@@ -77,6 +77,7 @@
                   density="compact"
                   variant="outlined"
                   data-testid="surveyVarDialog-type"
+                  @update:model-value="onSurveyTypeChange"
                 ></v-select>
               </v-col>
               <v-col cols="7">
@@ -88,10 +89,28 @@
                   item-title="name"
                   density="compact"
                   variant="outlined"
+                  :disabled="editedVar.type === 'bool'"
+                  :hint="editedVar.type === 'bool' ? $t('survey_var_target_bool_hint') : undefined"
+                  persistent-hint
                   data-testid="surveyVarDialog-target"
                 ></v-select>
               </v-col>
             </v-row>
+
+            <v-text-field
+              v-if="editedVar.type === 'bool'"
+              :label="$t('survey_var_flag')"
+              :hint="$t('survey_var_flag_hint')"
+              persistent-hint
+              v-model.trim="editedVar.flag"
+              :rules="[
+                (v) => !!v || $t('survey_var_flag_required'),
+                (v) => isValidSurveyFlag(v) || $t('survey_var_flag_invalid'),
+              ]"
+              density="compact"
+              variant="outlined"
+              data-testid="surveyVarDialog-flag"
+            />
 
             <v-card
               v-if="editedVar.type === 'enum' || editedVar.type === 'select'"
@@ -204,6 +223,18 @@
               </v-card-text>
             </v-card>
 
+            <v-switch
+              v-else-if="editedVar.type === 'bool'"
+              :model-value="editedVar.default_value === 'true'"
+              @update:model-value="(val) => (editedVar.default_value = val ? 'true' : 'false')"
+              :label="$t('survey_var_bool_default')"
+              color="primary"
+              density="compact"
+              hide-details
+              class="SurveyVars__boolDefault"
+              data-testid="surveyVarDialog-defaultValue"
+            />
+
             <v-text-field
               type="number"
               v-else-if="editedVar.type === 'int'"
@@ -300,6 +331,11 @@
             :data-testid="`surveyVars-chip-${v.name}`"
           >
             {{ v.title }}
+            <span
+              v-if="v.type === 'bool' && v.flag"
+              class="SurveyVars__chipFlag"
+              :data-testid="`surveyVars-chipFlag-${v.name}`"
+            >{{ v.flag }}</span>
           </v-chip>
         </draggable>
         <v-chip @click="editVar(null)" class="SurveyVars__add" data-testid="surveyVars-add">
@@ -402,6 +438,25 @@
 .chip-ghost {
   opacity: 0.5;
 }
+
+// The declared CLI flag shown inside a bool-flag variable's list chip.
+.SurveyVars__chipFlag {
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-size: 11px;
+  line-height: 18px;
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.v-theme--dark .SurveyVars__chipFlag {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.SurveyVars__boolDefault {
+  padding-bottom: 4px;
+}
 </style>
 <script>
 import { VueDraggable as draggable } from 'vue-draggable-plus';
@@ -430,26 +485,6 @@ export default {
   watch: {
     vars(val) {
       this.var = val || [];
-    },
-
-    'editedVar.type': {
-      handler(newType, oldType) {
-        if (!this.editedVar || newType === oldType) {
-          return;
-        }
-
-        if (newType === 'select') {
-          this.editedVar.default_value = [];
-        } else {
-          this.editedVar.default_value = '';
-        }
-
-        const isNotListType = newType !== 'enum' && newType !== 'select';
-        if (isNotListType) {
-          this.editedValues = [];
-          this.editedVar.values = this.editedValues;
-        }
-      },
     },
   },
 
@@ -489,6 +524,10 @@ export default {
           id: 'select',
           name: 'Select',
         },
+        {
+          id: 'bool',
+          name: 'Boolean flag',
+        },
       ],
       varTargets: [
         {
@@ -504,6 +543,32 @@ export default {
     };
   },
   methods: {
+    // Runs only when the user picks a type in the dialog, never when editVar
+    // loads an existing variable: opening a saved bool with default "true"
+    // must keep that default.
+    onSurveyTypeChange(newType) {
+      if (!this.editedVar) {
+        return;
+      }
+
+      if (newType === 'select') {
+        this.editedVar.default_value = [];
+      } else if (newType === 'bool') {
+        // A bool flag is delivered only as its declared CLI flag; the env
+        // target is rejected by the backend, so reset it and seed the
+        // checkbox default to unchecked.
+        this.editedVar.default_value = 'false';
+        this.editedVar.target = '';
+      } else {
+        this.editedVar.default_value = '';
+      }
+
+      if (newType !== 'enum' && newType !== 'select') {
+        this.editedValues = [];
+        this.editedVar.values = this.editedValues;
+      }
+    },
+
     addEditedVarValue() {
       this.editedValues.push({
         name: '',
@@ -579,6 +644,25 @@ export default {
         this.editedVar.values = [];
       }
 
+      if (this.editedVar.type === 'bool') {
+        const flag = (this.editedVar.flag || '').trim();
+        if (!flag) {
+          this.formError = this.$t('survey_var_flag_required');
+          return;
+        }
+        if (!this.isValidSurveyFlag(flag)) {
+          this.formError = this.$t('survey_var_flag_invalid');
+          return;
+        }
+        this.editedVar.flag = flag;
+        // The default_value codec stores a scalar string; the switch writes
+        // "true"/"false". Normalise anything else (e.g. an empty string) to
+        // the explicit unchecked default.
+        if (this.editedVar.default_value !== 'true') {
+          this.editedVar.default_value = 'false';
+        }
+      }
+
       this.editedVar.default_value = this.normalizeDefaultValue(
         this.editedVar.type,
         this.editedVar.default_value,
@@ -628,6 +712,15 @@ export default {
         return value.length > 0 ? value[0] : '';
       }
       return value ?? '';
+    },
+
+    // isValidSurveyFlag mirrors db.surveyFlagTokenPattern in db/Template.go:
+    // exactly one CLI option token — one or two leading dashes, an
+    // alphanumeric start, then letters/digits/-/_. It rejects spaces, '='
+    // and every shell metacharacter so a declared flag can never be a
+    // command fragment. The backend re-validates on save.
+    isValidSurveyFlag(flag) {
+      return /^-{1,2}[A-Za-z0-9][A-Za-z0-9_-]*$/.test((flag || '').trim());
     },
 
     onDragEnd() {

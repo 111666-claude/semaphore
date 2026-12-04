@@ -143,6 +143,18 @@
         :data-testid="`newTask-survey-${v.name}`"
       />
 
+      <v-checkbox
+        v-else-if="v.type === 'bool'"
+        :label="v.title"
+        :hint="v.description"
+        v-model="editedEnvironment[v.name]"
+        color="primary"
+        density="compact"
+        hide-details="auto"
+        class="TaskForm__bool"
+        :data-testid="`newTask-survey-${v.name}`"
+      />
+
       <v-text-field
         v-else
         :label="v.title + (v.required ? ' *' : '')"
@@ -507,6 +519,7 @@ export default {
       };
 
       this.normalizeSelectValues();
+      this.normalizeBoolValues();
     },
 
     getInventoryUrl() {
@@ -535,6 +548,27 @@ export default {
           this.editedEnvironment[sv.name] = [];
         } else if (!Array.isArray(cur)) {
           this.editedEnvironment[sv.name] = [cur];
+        }
+      });
+    },
+
+    // Bool-flag answers must be real booleans in the task environment JSON so
+    // the executor's flag resolution sees true/false (and API clients may
+    // still send the "true"/"false" strings the editor's default uses).
+    normalizeBoolValues() {
+      if (!this.template || !this.template.survey_vars) return;
+      this.template.survey_vars.forEach((sv) => {
+        if (sv.type !== 'bool') return;
+        const cur = this.editedEnvironment[sv.name];
+        if (typeof cur === 'boolean') return;
+        if (typeof cur === 'string') {
+          this.editedEnvironment[sv.name] = /^(true|1|yes|on)$/i.test(cur.trim());
+        } else if (cur == null || cur === '') {
+          const def = sv.default_value;
+          this.editedEnvironment[sv.name] = typeof def === 'string'
+            && /^(true|1|yes|on)$/i.test(def.trim());
+        } else {
+          this.editedEnvironment[sv.name] = Boolean(cur);
         }
       });
     },

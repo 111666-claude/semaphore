@@ -1,6 +1,6 @@
 ---
 form: src/components/TemplateForm.vue, src/components/SurveyVars.vue, src/components/TemplateVaults.vue
-skip: surveyVarDialog-name, surveyVarDialog-title, surveyVarDialog-description, surveyVarDialog-type, surveyVarDialog-target, surveyVarDialog-valueName, surveyVarDialog-valueValue, surveyVarDialog-defaultValue, surveyVarDialog-required, templateVaultDialog-name, templateVaultDialog-type, templateVaultDialog-vaultKeyId, templateVaultDialog-script
+skip: surveyVarDialog-name, surveyVarDialog-title, surveyVarDialog-description, surveyVarDialog-type, surveyVarDialog-target, surveyVarDialog-valueName, surveyVarDialog-valueValue, surveyVarDialog-defaultValue, surveyVarDialog-required, templateVaultDialog-name, templateVaultDialog-type, templateVaultDialog-vaultKeyId, templateVaultDialog-script, surveyVarDialog-flag
 ---
 
 # Edit Template 'Ansible Playbook'
@@ -155,6 +155,19 @@ order the questions are asked in.
 
 The answers reach the code like the variables of a variable group, or as environment variables,
 as each variable sets. They win over a variable group that sets the same name.
+
+**Boolean flag variables.** A variable of type **Boolean flag** is a checkbox that controls one
+command-line option of a Python (or other shell) script. It carries a **CLI flag** declaration,
+for example `--dry-run`. The flag must be a single option token: one or two leading dashes, then
+letters, digits, `-` or `_` — no spaces, `=` or shell characters. The server rejects anything
+else when the template is saved. When the checkbox is checked (or the run API sends `true`), the
+declared flag is appended to the command as one argument, exactly `--dry-run`. When it is
+unchecked, the value is `false` or the variable was not given a value and no default is `true`,
+the flag is omitted from the command completely — the script cannot see a `--dry-run=false`
+form. A default checked state can be set in the variable dialog; an API task override and a remote
+runner resolve the same value with the same precedence (run value, then template default, then
+off). The boolean answer is never passed as `NAME=value`; variables of the other types keep
+their existing delivery unchanged.
 
 ## Allow parallel tasks {#templateForm-allowParallelTasks}
 

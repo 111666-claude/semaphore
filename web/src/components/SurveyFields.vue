@@ -102,6 +102,18 @@
         </template>
       </v-textarea>
 
+      <v-checkbox
+        v-else-if="v.type === 'bool'"
+        :label="v.title"
+        :hint="v.description"
+        v-model="env[v.name]"
+        color="primary"
+        density="compact"
+        hide-details="auto"
+        class="SurveyFields__bool"
+        :data-testid="`surveyFields-var-${v.name}`"
+      />
+
       <v-text-field
         v-else
         :label="v.title + (v.required ? ' *' : '')"
@@ -159,9 +171,14 @@ export default {
     return { env: this.value, secret: this.secretValue };
   },
 
+  created() {
+    this.normalizeBoolFields();
+  },
+
   watch: {
     value(v) {
       this.env = v;
+      this.normalizeBoolFields();
     },
     secretValue(v) {
       this.secret = v;
@@ -169,6 +186,27 @@ export default {
   },
 
   methods: {
+    // Bool-flag answers bind a checkbox, whose v-model is a boolean. Seed
+    // values may arrive as the editor's "true"/"false" default strings or as
+    // JSON booleans from a saved task; normalise them in place so a non-empty
+    // string like "false" is not treated as checked.
+    normalizeBoolFields() {
+      (this.vars || []).forEach((v) => {
+        if (v.type !== 'bool') return;
+        const cur = this.env[v.name];
+        if (typeof cur === 'boolean') return;
+        if (typeof cur === 'string') {
+          this.env[v.name] = /^(true|1|yes|on)$/i.test(cur.trim());
+        } else if (cur == null || cur === '') {
+          const def = v.default_value;
+          this.env[v.name] = typeof def === 'string'
+            && /^(true|1|yes|on)$/i.test(def.trim());
+        } else {
+          this.env[v.name] = Boolean(cur);
+        }
+      });
+    },
+
     canBind(v) {
       return this.workflowVars != null && v.type !== 'secret';
     },
@@ -244,6 +282,10 @@ export default {
   // (`.v-select__selections .v-chip`: margin 0 4px).
   .v-select--chips .v-select__selection {
     margin-inline: 4px;
+  }
+
+  .SurveyFields__bool {
+    margin-bottom: 2px;
   }
 }
 </style>

@@ -66,6 +66,15 @@ form: src/components/SurveyVars.vue
 
 デフォルト値を入力するのはタスクのダイアログだけです。別の方法 (たとえば API) で開始したタスクは、デフォルト値を受け取りません。
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## 必須 {#surveyVarDialog-required}
 
 変数に回答があるまで、タスクのダイアログはタスクを開始しません。デフォルト値と同じく、この確認はタスクのダイアログだけが行い、サーバーは行いません。

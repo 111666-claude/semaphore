@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -117,6 +118,14 @@ const (
 	// SurveyVarSecret is entered hidden and delivered to the task as a secret;
 	// it is never stored on the task and never fed from workflow outputs.
 	SurveyVarSecret SurveyVarType = "secret"
+	// SurveyVarBool is a boolean toggle rendered as a checkbox. Its answer is a
+	// boolean (or a "true"/"false" string). When the effective value is true,
+	// the variable's declared Flag is appended to the shell command line as one
+	// standalone argv element (for example "--dry-run"); when it is false or
+	// unset (with no true default) the flag is omitted completely. A bool
+	// variable is never delivered as NAME=value and must declare a validated
+	// single-token Flag.
+	SurveyVarBool SurveyVarType = "bool"
 )
 
 type SurveyVarTarget string
@@ -186,6 +195,39 @@ func (d SurveyVarDefaultValue) IsArray() bool {
 	return d.originalWasArray
 }
 
+// surveyFlagTokenPattern matches exactly one CLI option token: one or two
+// leading dashes followed by an alphanumeric start and then letters, digits,
+// '-' or '_'. It deliberately rejects whitespace, '=' (an inline value),
+// quotes, path separators and every shell metacharacter, so a flag declared
+// on a survey variable can never be a command fragment even though it is
+// passed to exec as a single argv element anyway.
+var surveyFlagTokenPattern = regexp.MustCompile(`^-{1,2}[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
+// ValidateSurveyFlag checks that flag is a single, safe CLI option token such
+// as "--dry-run" or "-n".
+func ValidateSurveyFlag(flag string) error {
+	if !surveyFlagTokenPattern.MatchString(flag) {
+		return common_errors.NewValidationError(
+			"survey flag \"" + flag + "\" is invalid: it must be a single CLI option like --dry-run (letters, digits, '-' and '_' only; no spaces, '=' or shell characters)")
+	}
+	return nil
+}
+
+// ParseSurveyBool parses a boolean survey answer or default. Besides the forms
+// strconv.ParseBool accepts (true/false/1/0/t/f/...), it accepts the common
+// checkbox spellings yes/no/on/off/y/n case-insensitively. An empty string is
+// not a valid explicit boolean.
+func ParseSurveyBool(s string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "1", "t", "true", "y", "yes", "on":
+		return true, nil
+	case "0", "f", "false", "n", "no", "off":
+		return false, nil
+	default:
+		return false, fmt.Errorf("invalid boolean value %q (expected true or false)", s)
+	}
+}
+
 // ValidateSurveyVar enforces compatibility between a SurveyVar's Type and
 // its DefaultValue. The custom SurveyVarDefaultValue codec preserves the
 // original JSON shape (string vs []string), which means a client can submit
@@ -198,14 +240,38 @@ func (d SurveyVarDefaultValue) IsArray() bool {
 //   - For SurveyVarSelect: default_value must be array-shaped (or nil).
 //     A single scalar string is accepted and normalised to [scalar] to
 //     stay backward-compatible with clients that predate the select type.
-//   - For all other types: default_value must be scalar-shaped (or nil).
-//     An array with exactly one element is accepted and the caller is
-//     expected to read it via .String(); an array with >1 element is
-//     rejected.
 //   - For SurveyVarEnum and SurveyVarSelect: every value in default_value
 //     must be present in the var's Values list (matched by Value field).
+//   - For SurveyVarBool: Flag is required and must be a valid single CLI
+//     option token; the env target is rejected because the value is delivered
+//     exclusively as that flag; a scalar default, when present, must parse as
+//     a boolean.
+//   - For all other types: default_value must be scalar-shaped (or nil).
 func ValidateSurveyVar(v SurveyVar) error {
 	switch v.Type {
+	case SurveyVarBool:
+		if err := ValidateSurveyFlag(v.Flag); err != nil {
+			return common_errors.NewValidationError("survey variable \"" + v.Name + "\": " + err.Error())
+		}
+		if v.Target == SurveyVarTargetEnv {
+			return common_errors.NewValidationError(
+				"survey variable \"" + v.Name + "\": boolean flag variables are delivered as a CLI flag and can not use the environment target")
+		}
+		if v.DefaultValue != nil {
+			if v.DefaultValue.IsArray() && len(v.DefaultValue.Values) > 1 {
+				return common_errors.NewValidationError(
+					"survey variable \"" + v.Name + "\": default_value must be a string for bool type")
+			}
+			if len(v.DefaultValue.Values) > 0 {
+				dv := strings.TrimSpace(v.DefaultValue.Values[0])
+				if dv != "" {
+					if _, err := ParseSurveyBool(dv); err != nil {
+						return common_errors.NewValidationError(
+							"survey variable \"" + v.Name + "\": default_value " + err.Error())
+					}
+				}
+			}
+		}
 	case SurveyVarSelect:
 		if v.DefaultValue != nil {
 			if !v.DefaultValue.IsArray() {
@@ -326,6 +392,12 @@ type SurveyVar struct {
 	Description  string                 `json:"description,omitempty" backup:"description"`
 	Values       []SurveyVarEnumValue   `json:"values,omitempty" backup:"values"`
 	DefaultValue *SurveyVarDefaultValue `json:"default_value,omitempty" backup:"default_value"`
+	// Flag is the single CLI option appended for a SurveyVarBool when its
+	// effective value is true (e.g. "--dry-run"). It is validated by
+	// ValidateSurveyVar and passed to the process as one argv element, never
+	// through a shell, so it can only name an option and never carry a command
+	// fragment.
+	Flag string `json:"flag,omitempty" backup:"flag"`
 }
 
 type TemplateFilter struct {

@@ -145,6 +145,73 @@ describe('SurveyFields.vue', () => {
   });
 });
 
+describe('SurveyFields.vue bool flag', () => {
+  const boolVars = [
+    {
+      name: 'dry_run', title: 'Dry run', type: 'bool', flag: '--dry-run', default_value: 'false',
+    },
+    {
+      name: 'verbose', title: 'Verbose', type: 'bool', flag: '-v', default_value: 'true',
+    },
+  ];
+
+  function mountBool(value = {}) {
+    return mount(SurveyFields, {
+      props: { vars: boolVars, value, secretValue: {} },
+      global: {
+        mocks: { $t: (k) => k },
+        stubs: { WorkflowVarAssign: true },
+      },
+    });
+  }
+
+  it('renders a checkbox per bool variable', () => {
+    const w = mountBool({});
+    const checkboxes = w.findAllComponents({ name: 'VCheckbox' });
+    expect(checkboxes).to.have.lengthOf(2);
+    expect(w.find('[data-testid="surveyFields-var-dry_run"]').exists()).to.equal(true);
+  });
+
+  it('normalises string defaults to booleans in the shared value object', () => {
+    const value = {};
+    const w = mountBool(value);
+    // default_value "false" / "true" are editor strings; the checkbox needs booleans.
+    expect(value.dry_run).to.equal(false);
+    expect(value.verbose).to.equal(true);
+    expect(w.vm.env.dry_run).to.equal(false);
+    expect(w.vm.env.verbose).to.equal(true);
+  });
+
+  it('treats the string "false" as unchecked, not as a truthy string', () => {
+    const value = { dry_run: 'false', verbose: 'true' };
+    mountBool(value);
+    expect(value.dry_run).to.equal(false);
+    expect(value.verbose).to.equal(true);
+  });
+
+  it('keeps JSON boolean answers as booleans', () => {
+    const value = { dry_run: true, verbose: false };
+    mountBool(value);
+    expect(value.dry_run).to.equal(true);
+    expect(value.verbose).to.equal(false);
+  });
+
+  it('toggling the checkbox writes a boolean into the environment', async () => {
+    const value = { dry_run: false };
+    const w = mountBool(value);
+    const input = w.find('[data-testid="surveyFields-var-dry_run"] input[type="checkbox"]');
+    expect(input.exists()).to.equal(true);
+    await input.setValue(true);
+    expect(value.dry_run).to.equal(true);
+  });
+
+  it('normalises a replaced value object', async () => {
+    const w = mountBool({ dry_run: false });
+    await w.setProps({ value: { dry_run: 'true' } });
+    expect(w.vm.env.dry_run).to.equal(true);
+  });
+});
+
 describe('WorkflowVarAssign.vue', () => {
   function mountAssign(list) {
     return mount(WorkflowVarAssign, {

@@ -204,4 +204,76 @@ describe('SurveyVars.vue', () => {
     wrapper.vm.deleteVar(0);
     expect(wrapper.emitted().change[0][0].map((v) => v.name)).to.deep.equal(['b']);
   });
+
+  describe('bool flag variables', () => {
+    it('offers the Boolean flag type', () => {
+      const wrapper = mountVars();
+      expect(wrapper.vm.varTypes.map((t) => t.id)).to.include('bool');
+    });
+
+    it('validates the declared flag with the same token rule as the backend', () => {
+      const wrapper = mountVars();
+      const valid = ['--dry-run', '--verbose', '--dry_run', '--flag2', '-n', '-v'];
+      valid.forEach((f) => expect(wrapper.vm.isValidSurveyFlag(f)).to.equal(true, f));
+      const invalid = ['', 'dry-run', '-', '--', '--dry run', '--dry-run=true',
+        '--dry-run;rm -rf /', '--dry-run|whoami', '--dry-run$(id)', '/usr/bin/python3', '--dry/run'];
+      invalid.forEach((f) => {
+        expect(wrapper.vm.isValidSurveyFlag(f)).to.equal(false, JSON.stringify(f));
+      });
+    });
+
+    it('saves a valid bool flag with the string default and emits change', async () => {
+      const wrapper = mountVars();
+      wrapper.vm.editVar(null);
+      await wrapper.vm.$nextTick();
+      Object.assign(wrapper.vm.editedVar, {
+        name: 'dry_run', title: 'Dry run', type: 'bool', flag: '--dry-run',
+      });
+      await wrapper.vm.saveVar();
+
+      expect(wrapper.vm.formError).to.equal(null);
+      const emitted = wrapper.emitted().change[0][0];
+      expect(emitted).to.have.lengthOf(1);
+      expect(emitted[0]).to.include({
+        name: 'dry_run', type: 'bool', flag: '--dry-run', default_value: 'false',
+      });
+    });
+
+    it('rejects a bool variable without a flag', async () => {
+      const wrapper = mountVars();
+      wrapper.vm.editVar(null);
+      await wrapper.vm.$nextTick();
+      Object.assign(wrapper.vm.editedVar, { name: 'dry_run', type: 'bool' });
+      await wrapper.vm.saveVar();
+
+      expect(wrapper.vm.formError).to.equal('survey_var_flag_required');
+      expect(wrapper.emitted().change).to.equal(undefined);
+    });
+
+    it('rejects an illegal flag fragment', async () => {
+      const wrapper = mountVars();
+      wrapper.vm.editVar(null);
+      await wrapper.vm.$nextTick();
+      Object.assign(wrapper.vm.editedVar, {
+        name: 'dry_run', type: 'bool', flag: '--dry-run; echo pwned',
+      });
+      await wrapper.vm.saveVar();
+
+      expect(wrapper.vm.formError).to.equal('survey_var_flag_invalid');
+      expect(wrapper.emitted().change).to.equal(undefined);
+    });
+
+    it('keeps a loaded true default when editing an existing bool variable', async () => {
+      const wrapper = mountVars([
+        {
+          name: 'dry_run', title: 'Dry run', type: 'bool', flag: '--dry-run', default_value: 'true',
+        },
+      ]);
+      wrapper.vm.editVar(0);
+      await wrapper.vm.$nextTick();
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.editedVar.default_value).to.equal('true');
+      expect(wrapper.vm.editedVar.flag).to.equal('--dry-run');
+    });
+  });
 });

@@ -14,3 +14,4 @@ storages.
 | Picking up issue #2212 — survey variables as a reusable project entity assignable to many templates | `reusable-surveys.md` |
 | Picking up issue #2244 — survey defaults missing for scheduled, API-created or integration tasks | `schedule-survey-defaults.md` |
 | Touching `TaskRunner.populateTaskEnvironment` or `SurveyVar.DefaultValue` | `schedule-survey-defaults.md` |
+| Changing or debugging the `bool` survey type that appends a validated declared CLI flag (`--dry-run`) for Python/shell templates, its default/API/remote-runner precedence, flag-token validation, or the SurveyVars/TaskForm/SurveyFields checkboxes | `survey-bool-flag.md` |

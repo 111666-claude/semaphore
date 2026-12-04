@@ -45,6 +45,10 @@ What kind of answer the task dialog asks for:
 - **Select**: several values picked from a list you define below. The task gets them as a list;
   in an argument, a `-var` or an environment variable the list is written as JSON, for example
   `["a","b"]`.
+- **Boolean flag**: a checkbox for a script switch such as `--dry-run`. It has no `name=value`
+  answer: when checked, the declared CLI flag is appended to the command as one argument; when
+  unchecked or left at its default off, the flag is omitted completely. The **CLI flag** field
+  below declares the option.
 
 Changing the type clears the default value, and a type without a list clears the values.
 
@@ -84,11 +88,29 @@ The bin icon of a row removes it.
 Shown for every type but **Secret**.
 
 The answer the task dialog fills in when it opens; you can change it there. For an **Enum** pick
-one of the values, for a **Select** any number of them. Leave the field empty to start with an
-empty answer.
+one of the values, for a **Select** any number of them. For a **Boolean flag** the switch sets
+the checked state (`true`/`false`). Leave the field empty to start with an empty answer.
 
-The default is filled in by the task dialog only. A task started another way, through the API
-for example, gets no default.
+For the types that deliver a `name=value` answer, the default is filled in by the task dialog
+only: a task started another way, through the API or a schedule for example, gets no default. A
+**Boolean flag** is different — the server resolves its default at run time with the same
+precedence everywhere (a value carried by the run, then the template default, then off), so an
+API task, a schedule and a remote runner all behave like the dialog.
+
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**.
+
+The single command-line option appended to the script command when the variable is checked or
+its effective value is `true`, for example `--dry-run`. The value is passed to the process as one
+argument and is never run through a shell. It must be one option token: one or two leading dashes
+followed by a letter or digit, then letters, digits, `-` or `_`. Spaces, `=`, quotes, paths and
+shell characters such as `;`, `|`, `$` or `&` are rejected when the template is saved, so the
+field cannot carry a command fragment.
+
+When the answer is `false`, the variable is absent from the run, or the default is off, the flag
+is not appended at all — the command line contains neither `--dry-run` nor a `--dry-run=false`
+form. The flag is appended in the order the survey variables are listed.
 
 ## Required {#surveyVarDialog-required}
 

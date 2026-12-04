@@ -81,6 +81,15 @@ form: src/components/SurveyVars.vue
 
 기본값은 작업 대화 상자만 채웁니다. 다른 방식(예: API)으로 시작한 작업은 기본값을 받지 않습니다.
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## 필수 {#surveyVarDialog-required}
 
 변수에 답이 있을 때까지 작업 대화 상자는 작업을 시작하지 않습니다. 기본값과 마찬가지로 이 확인은 서버가 아니라

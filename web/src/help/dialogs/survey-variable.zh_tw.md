@@ -73,6 +73,15 @@ OpenTofu 而言是 `-var`，對腳本而言是參數，或是環境變數。儲�
 
 只有任務對話方塊會填入預設值。以其他方式啟動的任務（例如透過 API）不會取得預設值。
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## 必填 {#surveyVarDialog-required}
 
 在變數有答案之前，任務對話方塊不會啟動任務。與預設值一樣，此檢查只由任務對話方塊進行，而非由伺服器進行。

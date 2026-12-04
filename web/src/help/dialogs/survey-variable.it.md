@@ -92,6 +92,15 @@ per iniziare con una risposta vuota.
 Il valore predefinito viene compilato solo dalla finestra di dialogo del compito. Un compito avviato
 in un altro modo, ad esempio tramite l'API, non riceve alcun valore predefinito.
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## Obbligatorio {#surveyVarDialog-required}
 
 La finestra di dialogo del compito non avvia un compito finché la variabile non ha una risposta.

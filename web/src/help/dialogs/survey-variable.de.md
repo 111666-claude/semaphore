@@ -92,6 +92,15 @@ leer, um mit einer leeren Antwort zu beginnen.
 Der Standardwert wird nur vom Task-Dialog eingetragen. Ein auf anderem Weg gestarteter Task, zum
 Beispiel über die API, erhält keinen Standardwert.
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## Erforderlich {#surveyVarDialog-required}
 
 Der Task-Dialog startet keinen Task, bis die Variable eine Antwort hat. Wie der Standardwert wird

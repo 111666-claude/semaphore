@@ -47,6 +47,13 @@ only when the task touches that topic. Keep this file under 150 lines.
 - Anything the Vue build emits to `api/public` is `go:embed`-ed into the binary and served by
   `serveFile()`; ship static content that way, not through a new Go handler. Use relative paths
   (`publicPath: './'`) — `serveFile()` rewrites `<base href>` from `util.WebHostURL`.
+- Running `web` vitest/Vite 8 on this machine needs Node ≥22 (`PATH=/home/real666/tools/node22/bin:$PATH`;
+  the default `~/.local/bin/node` is v20.18 and vitest 5/rolldown fails on the ESM/jsdom chain).
+  A fresh `npm ci` may omit the rolldown native optional dep (`@rolldown/binding-linux-x64-gnu`);
+  install the matching `@rolldown/binding-linux-x64-gnu@<rolldown-version>` explicitly. The full
+  unit suite is `node ./node_modules/vitest/vitest.mjs run`; the help plugin parity gate runs in
+  `vite build` and requires every locale `help/dialogs/<doc>.<locale>.md` to mirror English
+  sections/skip/code/links.
 - Frontend build code lives in `web/vite/` (`build/` is gitignored at any depth, `.gitignore:2`);
   the Vite 8 config loader resolves a relative `.mjs` import only with its extension, and
   `npm run build` run by hand deletes the tracked `api/public/.gitkeep` — `git checkout` it.

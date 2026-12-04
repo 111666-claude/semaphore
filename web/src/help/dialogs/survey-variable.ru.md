@@ -89,6 +89,15 @@ OpenTofu, аргумент для скрипта или переменная о�
 Значение по умолчанию заполняет только диалог задачи. Задача, запущенная другим способом,
 например через API, не получает значения по умолчанию.
 
+## CLI flag {#surveyVarDialog-flag}
+
+Shown when the type is **Boolean flag**. The single command-line option appended to the
+script command when the checkbox is checked or the effective value is true, for example
+`--dry-run`. It must be one option token (one or two leading dashes, letters, digits, `-` or
+`_`); spaces, `=` and shell characters are rejected when the template is saved. When the
+value is false or unset the flag is omitted completely. The server resolves the same value
+for the task dialog, an API override, a schedule and a remote runner.
+
 ## Обязательно {#surveyVarDialog-required}
 
 Диалог задачи не запускает задачу, пока у переменной нет ответа. Как и значение по умолчанию, эту

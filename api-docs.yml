@@ -1917,7 +1917,7 @@ definitions:
         type: string
       type:
         type: string
-        enum: ["", int, enum, select, secret, text] # String => "", Integer => "int", Text (multiline) => "text"
+        enum: ["", int, enum, select, secret, text, bool] # String => "", Integer => "int", Text (multiline) => "text", Boolean flag => "bool"
         example: int
       target:
         type: string
@@ -1925,12 +1925,21 @@ definitions:
         example: env
       required:
         type: boolean
+      flag:
+        type: string
+        description: >-
+          For type "bool" only: the single CLI option appended to the task command
+          when the variable's effective value is true, for example "--dry-run".
+          Must match ^-{1,2}[A-Za-z0-9][A-Za-z0-9_-]*$ — one option token with no
+          spaces, "=" or shell characters. When the value is false or unset the
+          flag is omitted entirely; the boolean answer is never sent as NAME=value.
+        example: --dry-run
       values:
         type: array
         items:
           $ref: "#/definitions/TemplateSurveyVarValue"
       default_value:
-        description: A string, or an array of strings for a select variable.
+        description: A string, or an array of strings for a select variable. For a bool variable use "true" or "false".
         x-nullable: true
 
   TemplateSurveyVarValue:
