@@ -9,6 +9,7 @@ import (
 
 	"github.com/semaphoreui/semaphore/api/helpers"
 	"github.com/semaphoreui/semaphore/db"
+	"github.com/semaphoreui/semaphore/pkg/common_errors"
 	"github.com/semaphoreui/semaphore/pro_interfaces"
 	"github.com/semaphoreui/semaphore/services/audit"
 	"github.com/semaphoreui/semaphore/services/schedules"
@@ -184,6 +185,29 @@ func ValidateScheduleCronFormat(w http.ResponseWriter, r *http.Request) {
 	_ = validateCronFormat(schedule.CronFormat, w)
 }
 
+// validateScheduleInventory refuses a schedule whose saved task params select
+// an inventory the target template does not permit. The check at schedule save
+// time gives the editor an immediate 400; the task pool still re-checks at run
+// time, so a set tightened after the schedule was saved can not start a task
+// either. Schedules without task params, or without an inventory override, pass.
+func validateScheduleInventory(store db.Store, schedule db.Schedule) error {
+	if schedule.TemplateID == nil || schedule.TaskParams == nil || schedule.TaskParams.InventoryID == nil {
+		return nil
+	}
+
+	tpl, err := store.GetTemplate(schedule.ProjectID, *schedule.TemplateID)
+	if err != nil {
+		return err
+	}
+
+	if !tpl.IsInventoryAllowed(schedule.TaskParams.InventoryID) {
+		return common_errors.NewValidationError(
+			"inventory is not in the template's allowed inventory set")
+	}
+
+	return nil
+}
+
 // AddSchedule adds a schedule to the database
 func (c *ScheduleController) AddSchedule(w http.ResponseWriter, r *http.Request) {
 	project := helpers.GetFromContext(r, "project").(db.Project)
@@ -205,6 +229,11 @@ func (c *ScheduleController) AddSchedule(w http.ResponseWriter, r *http.Request)
 	}
 
 	if !c.workflowTargetAllowed(w, r, schedule, nil) {
+		return
+	}
+
+	if err := validateScheduleInventory(helpers.Store(r), schedule); err != nil {
+		helpers.WriteError(w, err)
 		return
 	}
 
@@ -269,6 +298,11 @@ func (c *ScheduleController) UpdateSchedule(w http.ResponseWriter, r *http.Reque
 	}
 
 	if !c.workflowTargetAllowed(w, r, schedule, &oldSchedule) {
+		return
+	}
+
+	if err := validateScheduleInventory(helpers.Store(r), schedule); err != nil {
+		helpers.WriteError(w, err)
 		return
 	}
 

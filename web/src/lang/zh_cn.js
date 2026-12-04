@@ -337,6 +337,8 @@ export default {
   tag: '标签',
   tag_required: '标签是必需的',
   allowInventoryInTask: '库存',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: '限制',
   addLimit: '添加限制',
   allowDebug: '调试',

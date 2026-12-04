@@ -337,6 +337,8 @@ export default {
   tag: '태그',
   tag_required: '태그는 필수입니다',
   allowInventoryInTask: '인벤토리',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: '제한',
   addLimit: '제한 추가',
   allowDebug: '디버그',

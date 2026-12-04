@@ -34,7 +34,7 @@
       v-model="inventory_id"
       data-testid="taskParams-inventoryId"
       :label="fieldLabel('inventory')"
-      :items="inventory"
+      :items="availableInventory"
       item-value="id"
       item-title="name"
       variant="outlined"
@@ -134,6 +134,16 @@ export default {
   computed: {
     needInventory() {
       return this.template.task_params?.allow_override_inventory;
+    },
+
+    // Mirrors TaskForm: the picker shows only the template's allowed set while
+    // the server remains the enforcement point at task creation.
+    availableInventory() {
+      const allowed = this.template.allowed_inventory_ids;
+      if (!Array.isArray(allowed) || allowed.length === 0) {
+        return this.inventory;
+      }
+      return (this.inventory || []).filter((inv) => allowed.includes(inv.id));
     },
 
     args() {

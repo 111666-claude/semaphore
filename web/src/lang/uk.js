@@ -344,6 +344,8 @@ export default {
   tag: 'Тег',
   tag_required: 'Тег обов\'язковий',
   allowInventoryInTask: 'Інвентар',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: 'Обмеження',
   addLimit: 'Додати обмеження',
   allowDebug: 'Налагодження',

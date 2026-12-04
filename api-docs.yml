@@ -1768,6 +1768,13 @@ definitions:
         type: array
         items:
           type: integer
+      allowed_inventory_ids:
+        type: array
+        description: >-
+          Inventories tasks of this template may run with. An empty or omitted
+          list means every inventory of the project is allowed.
+        items:
+          type: integer
       view_id:
         type: integer
         minimum: 1
@@ -1845,6 +1852,13 @@ definitions:
         minimum: 1
       environment_ids:
         type: array
+        items:
+          type: integer
+      allowed_inventory_ids:
+        type: array
+        description: >-
+          Inventories tasks of this template may run with. An empty list means
+          no restriction is configured and every project inventory is allowed.
         items:
           type: integer
       view_id:

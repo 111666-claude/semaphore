@@ -174,7 +174,7 @@
     <v-autocomplete
       v-model="inventory_id"
       :label="fieldLabel('inventory')"
-      :items="inventory"
+      :items="availableInventory"
       item-value="id"
       item-title="name"
       variant="outlined"
@@ -279,6 +279,17 @@ export default {
   computed: {
     needInventory() {
       return this.canRead && this.needField('inventory') && this.template.task_params?.allow_override_inventory;
+    },
+
+    // The server enforces the template's allowed-inventory set when the task is
+    // created; the picker is narrowed to the same set for usability. A template
+    // without a configured set keeps every project inventory.
+    availableInventory() {
+      const allowed = this.template.allowed_inventory_ids;
+      if (!Array.isArray(allowed) || allowed.length === 0) {
+        return this.inventory;
+      }
+      return (this.inventory || []).filter((inv) => allowed.includes(inv.id));
     },
 
     // A monorepo is shared by every template on the repository's own branch, so

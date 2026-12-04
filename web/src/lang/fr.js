@@ -337,6 +337,8 @@ export default {
   tag: 'Étiquette',
   tag_required: 'L\'étiquette est requise',
   allowInventoryInTask: 'Inventaire',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: 'Limite',
   addLimit: 'Ajouter une limite',
   allowDebug: 'Déboguer',

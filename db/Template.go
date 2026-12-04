@@ -345,6 +345,15 @@ type Template struct {
 	InventoryID  *int `db:"inventory_id" json:"inventory_id,omitempty" backup:"-"`
 	RepositoryID int  `db:"repository_id" json:"repository_id" backup:"-"`
 
+	// AllowedInventoryIDs is the explicit set of inventories this template's
+	// tasks may run with. A nil list means the restriction was never configured
+	// and every inventory of the project stays selectable (the legacy behaviour).
+	// An empty non-nil list is normalised to nil on save: a template must always
+	// keep at least one runnable inventory — its default. Persisted via the
+	// project__template_inventory junction table in SQL; a backup carries the set
+	// by inventory name (BackupTemplate.AllowedInventories), not by id.
+	AllowedInventoryIDs []int `db:"-" json:"allowed_inventory_ids" backup:"-"`
+
 	// EnvironmentIDs is the list of Variable Groups (environments) used by the
 	// template. At task run time their JSON, ENV vars, and secrets are merged
 	// into a single environment, with later entries overriding earlier ones.
@@ -652,6 +661,11 @@ func FillTemplate(d Store, template *Template) (err error) {
 		return
 	}
 	template.EnvironmentIDs = envIDs
+
+	template.AllowedInventoryIDs, err = d.GetTemplateAllowedInventories(template.ProjectID, template.ID)
+	if err != nil {
+		return
+	}
 
 	var tasks []TaskWithTpl
 	tasks, err = d.GetTemplateTasks(template.ProjectID, template.ID, RetrieveQueryParams{Count: 1})

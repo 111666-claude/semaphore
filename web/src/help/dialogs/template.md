@@ -116,6 +116,14 @@ Shown for Ansible, Terraform, OpenTofu and Terragrunt templates.
 
 The list holds the inventories of the project made for the app of the template.
 
+## Allowed inventories {#templateForm-allowedInventoryIds}
+
+Optional. The inventories tasks of this template may run with. The server enforces the set when a
+task is created, so a direct API call, a schedule, an integration or a re-run cannot pick an
+inventory outside it. The template's default inventory must stay in the set. Leave the field empty
+to allow every inventory of the project — this is also the state of templates created before the
+field existed.
+
 ## Variable Groups {#templateForm-environmentIds}
 
 Optional. The variable groups whose variables, environment variables and secrets every task of

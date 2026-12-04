@@ -369,6 +369,26 @@
         ></v-autocomplete>
 
         <v-autocomplete
+          v-model="item.allowed_inventory_ids"
+          :label="$t('allowedInventories')"
+          :hint="$t('allowedInventoriesHint')"
+          :items="inventory"
+          item-value="id"
+          item-title="name"
+          variant="outlined"
+          density="compact"
+          multiple
+          chips
+          closable-chips
+          clearable
+          persistent-hint
+          :disabled="formSaving"
+          v-if="canRead && needField('inventory')"
+          class="TemplateForm__chips"
+          data-testid="templateForm-allowedInventoryIds"
+        ></v-autocomplete>
+
+        <v-autocomplete
           v-model="item.environment_ids"
           :label="fieldLabel('environment')"
           :items="environment"
@@ -1612,6 +1632,12 @@ export default {
         this.item.environment_ids = [];
       }
 
+      // The API returns null for an unrestricted template; the autocomplete
+      // needs an array, and an empty array is sent back as "no restriction".
+      if (!Array.isArray(this.item.allowed_inventory_ids)) {
+        this.item.allowed_inventory_ids = [];
+      }
+
       this.args = JSON.parse(this.item.arguments || '[]');
 
       await this.loadRelativeData();
@@ -1644,6 +1670,20 @@ export default {
     },
 
     async beforeSave() {
+      // The server rejects a set missing the default inventory; keep the form
+      // consistent by always including it once a set exists. An empty list
+      // clears the restriction and is sent as an empty array. Runs before the
+      // cron early-return below.
+      if (Array.isArray(this.item.allowed_inventory_ids)
+        && this.item.allowed_inventory_ids.length > 0
+        && this.item.inventory_id != null
+        && !this.item.allowed_inventory_ids.includes(this.item.inventory_id)) {
+        this.item.allowed_inventory_ids = [
+          ...this.item.allowed_inventory_ids,
+          this.item.inventory_id,
+        ];
+      }
+
       if (this.cronFormat == null || this.cronFormat === '') {
         return;
       }

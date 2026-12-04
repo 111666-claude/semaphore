@@ -38,11 +38,17 @@ func (d *SqlDb) CreateTemplate(tmpl db.Template) (db.Template, error) {
 		return db.Template{}, err
 	}
 
+	tmpl.AllowedInventoryIDs = db.NormalizeAllowedInventoryIDs(tmpl.AllowedInventoryIDs)
+
 	if err := d.validateTemplateNameIsFree(tmpl.ProjectID, 0, tmpl.Name); err != nil {
 		return db.Template{}, err
 	}
 
 	if err := d.verifyTemplateRepository(tmpl); err != nil {
+		return db.Template{}, err
+	}
+
+	if err := db.ValidateAllowedInventories(d, tmpl); err != nil {
 		return db.Template{}, err
 	}
 
@@ -96,6 +102,11 @@ func (d *SqlDb) CreateTemplate(tmpl db.Template) (db.Template, error) {
 		return db.Template{}, err
 	}
 
+	err = d.UpdateTemplateAllowedInventories(tmpl.ProjectID, tmplId, tmpl.AllowedInventoryIDs)
+	if err != nil {
+		return db.Template{}, err
+	}
+
 	tmpl.ID = tmplId
 	if err = db.FillTemplate(d, &tmpl); err != nil {
 		return db.Template{}, err
@@ -110,11 +121,17 @@ func (d *SqlDb) UpdateTemplate(tmpl db.Template) error {
 		return err
 	}
 
+	tmpl.AllowedInventoryIDs = db.NormalizeAllowedInventoryIDs(tmpl.AllowedInventoryIDs)
+
 	if err = d.validateTemplateNameIsFree(tmpl.ProjectID, tmpl.ID, tmpl.Name); err != nil {
 		return err
 	}
 
 	if err := d.verifyTemplateRepository(tmpl); err != nil {
+		return err
+	}
+
+	if err := db.ValidateAllowedInventories(d, tmpl); err != nil {
 		return err
 	}
 
@@ -165,7 +182,11 @@ func (d *SqlDb) UpdateTemplate(tmpl db.Template) error {
 	}
 
 	tmpl.ApplyLegacyEnvironmentField()
-	return d.UpdateTemplateEnvironments(tmpl.ProjectID, tmpl.ID, tmpl.EnvironmentIDs)
+	if err = d.UpdateTemplateEnvironments(tmpl.ProjectID, tmpl.ID, tmpl.EnvironmentIDs); err != nil {
+		return err
+	}
+
+	return d.UpdateTemplateAllowedInventories(tmpl.ProjectID, tmpl.ID, tmpl.AllowedInventoryIDs)
 }
 
 func (d *SqlDb) GetTemplateEnvironments(projectID int, templateID int) (environmentIDs []int, err error) {
@@ -452,6 +473,11 @@ func (d *SqlDb) getTemplates(
 		}
 
 		template.EnvironmentIDs, err = d.GetTemplateEnvironments(projectID, template.ID)
+		if err != nil {
+			return
+		}
+
+		template.AllowedInventoryIDs, err = d.GetTemplateAllowedInventories(projectID, template.ID)
 		if err != nil {
 			return
 		}

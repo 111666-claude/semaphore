@@ -20,6 +20,7 @@ import (
 
 	"github.com/semaphoreui/semaphore/db"
 	"github.com/semaphoreui/semaphore/db_lib"
+	"github.com/semaphoreui/semaphore/pkg/common_errors"
 	"github.com/semaphoreui/semaphore/pkg/task_logger"
 
 	"github.com/semaphoreui/semaphore/util"
@@ -1276,6 +1277,17 @@ func (p *TaskPool) AddTaskFrom(
 
 	tpl, err := p.store.GetTemplate(projectID, taskObj.TemplateID)
 	if err != nil {
+		return
+	}
+
+	// The allowed-inventory set is enforced at the single entry point every
+	// trigger shares — the web API, scheduled runs, integration webhooks,
+	// re-runs, autorun and the workflow engine all queue through here — so none
+	// of them can pick an inventory the template does not permit. A template
+	// without a configured set keeps every inventory selectable.
+	if !tpl.IsInventoryAllowed(taskObj.InventoryID) {
+		err = common_errors.NewValidationError(
+			"inventory is not in the template's allowed inventory set")
 		return
 	}
 

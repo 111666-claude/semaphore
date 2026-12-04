@@ -348,6 +348,8 @@ export default {
   tag: '標籤',
   tag_required: '標籤是必填的',
   allowInventoryInTask: '清單',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: '限制',
   addLimit: '新增限制',
   allowDebug: '除錯',

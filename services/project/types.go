@@ -190,9 +190,13 @@ type BackupTemplate struct {
 	Inventory     *string               `backup:"inventory"`
 	Repository    string                `backup:"repository"`
 	Environments  []string              `backup:"environments"`
-	BuildTemplate *string               `backup:"build_template"`
-	View          *string               `backup:"view"`
-	Vaults        []BackupTemplateVault `backup:"vaults"`
+	// AllowedInventories names the inventories of the allowed set; ids are not
+	// stable across backup/restore, so the set travels by name like the default
+	// inventory. A missing field restores as nil, i.e. an unrestricted template.
+	AllowedInventories []string            `backup:"allowed_inventories"`
+	BuildTemplate      *string             `backup:"build_template"`
+	View               *string             `backup:"view"`
+	Vaults             []BackupTemplateVault `backup:"vaults"`
 	//Cron          *string               `backup:"cron"`
 
 	// Deprecated: Left here for compatibility with old backups

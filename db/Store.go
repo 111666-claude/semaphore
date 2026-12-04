@@ -284,6 +284,13 @@ type TemplateManager interface {
 	GetTemplateEnvironments(projectID int, templateID int) ([]int, error)
 	UpdateTemplateEnvironments(projectID int, templateID int, environmentIDs []int) error
 
+	// GetTemplateAllowedInventories returns the inventory ids a template's
+	// tasks may run with. A nil/empty slice means no restriction is configured.
+	GetTemplateAllowedInventories(projectID int, templateID int) ([]int, error)
+	// UpdateTemplateAllowedInventories replaces the allowed inventory set of a
+	// template. A nil/empty slice clears the restriction.
+	UpdateTemplateAllowedInventories(projectID int, templateID int, inventoryIDs []int) error
+
 	GetTemplatePermission(projectID int, templateID int, userID int) (ProjectUserPermission, error)
 	GetTemplateRoles(projectID int, templateID int) ([]TemplateRolePerm, error)
 	CreateTemplateRole(role TemplateRolePerm) (TemplateRolePerm, error)

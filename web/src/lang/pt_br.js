@@ -337,6 +337,8 @@ export default {
   tag: 'Tag',
   tag_required: 'Tag é obrigatória',
   allowInventoryInTask: 'Inventário',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: 'Limite',
   addLimit: 'Adicionar limite',
   allowDebug: 'Depurar',

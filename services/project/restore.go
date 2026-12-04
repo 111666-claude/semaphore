@@ -510,6 +510,12 @@ func (e BackupTemplate) Verify(backup *BackupFormat) error {
 		return fmt.Errorf("inventory does not exist in inventories[].name")
 	}
 
+	for i := range e.AllowedInventories {
+		if getEntryByName[BackupInventory](&e.AllowedInventories[i], backup.Inventories) == nil {
+			return fmt.Errorf("allowed inventory does not exist in inventories[].name")
+		}
+	}
+
 	if e.VaultKey != nil && getEntryByName[BackupAccessKey](e.VaultKey, backup.Keys) == nil {
 		return fmt.Errorf("vault_key does not exist in keys[].name")
 	}
@@ -562,6 +568,16 @@ func (e BackupTemplate) Restore(b *BackupDB) error {
 		EnvironmentIDs = append(EnvironmentIDs, k.GetID())
 	}
 
+	var allowedInventoryIDs []int
+	for i := range e.AllowedInventories {
+		invName := &e.AllowedInventories[i]
+		k := findEntityByName[db.Inventory](invName, b.inventories)
+		if k == nil {
+			return fmt.Errorf("allowed inventory does not exist in inventories[].name")
+		}
+		allowedInventoryIDs = append(allowedInventoryIDs, k.GetID())
+	}
+
 	var RepositoryID int
 	if k := findEntityByName[db.Repository](&e.Repository, b.repositories); k == nil {
 		return fmt.Errorf("repository does not exist in repositories[].name")
@@ -590,6 +606,7 @@ func (e BackupTemplate) Restore(b *BackupDB) error {
 	template.RepositoryID = RepositoryID
 	template.EnvironmentIDs = EnvironmentIDs
 	template.InventoryID = InventoryID
+	template.AllowedInventoryIDs = allowedInventoryIDs
 	template.ViewID = ViewID
 	template.BuildTemplateID = BuildTemplateID
 

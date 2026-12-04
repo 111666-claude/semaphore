@@ -663,6 +663,15 @@ func (t *TaskRunner) populateDetails() error {
 		return err
 	}
 
+	// Defense in depth behind the AddTaskFrom check: an inventory can leave the
+	// template's allowed set while a task is already queued. Such a task runs
+	// with the template default rather than the revoked inventory.
+	if canOverrideInventory && t.Task.InventoryID != nil && !t.Template.IsInventoryAllowed(t.Task.InventoryID) {
+		t.Log("Inventory " + strconv.Itoa(*t.Task.InventoryID) +
+			" is no longer in the template's allowed inventory set; using the template's default inventory.")
+		t.Task.InventoryID = nil
+	}
+
 	if canOverrideInventory && t.Task.InventoryID != nil {
 		t.Inventory, err = t.pool.inventoryService.GetInventory(t.Template.ProjectID, *t.Task.InventoryID)
 		if err != nil {

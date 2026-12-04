@@ -390,6 +390,8 @@ export default {
   tag: 'Tag',
   tag_required: 'Tag je povinný',
   allowInventoryInTask: 'Inventář',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: 'Limit',
   addLimit: 'Přidat limit',
   allowDebug: 'Ladění',

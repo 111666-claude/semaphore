@@ -337,6 +337,8 @@ export default {
   tag: 'Etiqueta',
   tag_required: 'Se requiere etiqueta',
   allowInventoryInTask: 'Inventario',
+  allowedInventories: 'Allowed inventories',
+  allowedInventoriesHint: 'Inventories tasks of this template may run with. Leave empty to allow every inventory of the project.',
   allowLimitInTask: 'Límite',
   addLimit: 'Agregar límite',
   allowDebug: 'Depurar',

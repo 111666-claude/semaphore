@@ -371,6 +371,13 @@ func SetTemplateInventory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// The default inventory must itself be one the template permits, otherwise
+	// a restricted template could end up with no runnable inventory at all.
+	if !tpl.IsInventoryAllowed(&inv.ID) {
+		helpers.WriteErrorStatus(w, "Inventory is not in the template's allowed inventory set", http.StatusBadRequest)
+		return
+	}
+
 	tpl.InventoryID = &inv.ID
 	err := helpers.Store(r).UpdateTemplate(tpl)
 	if err != nil {
@@ -399,6 +406,12 @@ func AttachInventory(w http.ResponseWriter, r *http.Request) {
 
 	if !tpl.App.HasInventoryType(inv.Type) {
 		helpers.WriteErrorStatus(w, "Inventory type is not supported for this template", http.StatusBadRequest)
+		return
+	}
+
+	// An attachment only makes sense for an inventory the template may use.
+	if !tpl.IsInventoryAllowed(&inv.ID) {
+		helpers.WriteErrorStatus(w, "Inventory is not in the template's allowed inventory set", http.StatusBadRequest)
 		return
 	}
 
