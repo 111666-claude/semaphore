@@ -237,6 +237,15 @@ type HostConfigMetadata struct {
 	Type string `json:"type"`
 }
 
+// SyslogTargetMetadata names the transport of a project syslog target. It
+// never carries the address, a CA path or any credential: audit consumers
+// correlate by target id, while the configuration itself stays in the
+// resource's API.
+type SyslogTargetMetadata struct {
+	Network string `json:"network"`
+	Enabled bool   `json:"enabled"`
+}
+
 // InventoryMetadata names the inventory type. For an mcp inventory it also
 // counts its MCP servers after the save and the token changes the save made;
 // never a URL or a token. For a managed inventory it names the top-level

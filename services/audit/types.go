@@ -109,6 +109,7 @@ const (
 	TargetIntegrationExtractor  = "integration_extractor"
 	TargetIntegrationAlias      = "integration_alias"
 	TargetHostConfig            = "host_config"
+	TargetSyslogTarget          = "syslog_target"
 	TargetWorkflow              = "workflow"
 	TargetEnvironment           = "environment"
 	TargetCredential            = "credential"

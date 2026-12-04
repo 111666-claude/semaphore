@@ -29,6 +29,7 @@ import (
 	"github.com/semaphoreui/semaphore/services/audit"
 	"github.com/semaphoreui/semaphore/services/schedules"
 	"github.com/semaphoreui/semaphore/services/server"
+	"github.com/semaphoreui/semaphore/services/syslogforward"
 	"github.com/semaphoreui/semaphore/services/tasks"
 	"github.com/semaphoreui/semaphore/util"
 	log "github.com/sirupsen/logrus"
@@ -275,6 +276,23 @@ func runService() {
 	taskPool.SetWorkflowService(workflowService)
 	taskPool.SetTaskOutputsCollector(proTasks.NewTaskOutputsCollector())
 
+	// Per-project syslog forwarding of task output. It is independent of the
+	// global audit syslog stream: a project target's outage only fills its own
+	// bounded queue, and the audit exporter keeps running untouched.
+	syslogMetrics, syslogCollectors := syslogforward.NewPromMetrics()
+	if err := appMetrics.Register(syslogCollectors...); err != nil {
+		log.WithError(err).Warn("failed to register syslog forwarding metrics")
+	}
+	syslogForwarder := syslogforward.NewService(
+		store,
+		tasks.NewTaskSecretProvider(store, encryptionService),
+		syslogMetrics,
+		syslogforward.Config{},
+	)
+	syslogForwarder.Start()
+	defer syslogForwarder.Stop()
+	taskPool.SetSyslogForwarder(syslogForwarder)
+
 	schedulePool := schedules.CreateSchedulePool(
 		store,
 		&taskPool,
@@ -394,6 +412,7 @@ func runService() {
 		runnerService,
 		workflowService,
 		appMetrics,
+		syslogForwarder,
 	)
 
 	route.Use(func(next http.Handler) http.Handler {

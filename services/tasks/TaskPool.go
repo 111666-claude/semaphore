@@ -94,6 +94,10 @@ type TaskPool struct {
 	workflowRepo db.WorkflowManager
 	// auditRecorder is injected after construction, nil means no audit.
 	auditRecorder audit.Recorder
+	// syslogForwarder fans task output out to the project's optional syslog
+	// targets. Injected after construction; nil means task output is not
+	// forwarded and the global audit syslog stream is untouched.
+	syslogForwarder SyslogForwarder
 	// stop signals the background loops started by Run to exit. Closing it (via
 	// Stop) terminates the runner-task reconcile loop and Run's own select.
 	// Channels are used rather than sync.WaitGroup/sync.Once because TaskPool is
@@ -166,6 +170,12 @@ func (p *TaskPool) SetWorkflowRepo(repo db.WorkflowManager) {
 
 func (p *TaskPool) SetAuditRecorder(recorder audit.Recorder) {
 	p.auditRecorder = recorder
+}
+
+// SetSyslogForwarder injects the per-project task-output syslog forwarder.
+// Nil (the default in tests and before bootstrap wiring) disables forwarding.
+func (p *TaskPool) SetSyslogForwarder(forwarder SyslogForwarder) {
+	p.syslogForwarder = forwarder
 }
 
 // Tests build pools as struct literals without a recorder.
@@ -489,6 +499,13 @@ func (p *TaskPool) writeLogs(logs []logRecord) {
 	if err != nil {
 		log.Error(err)
 		return
+	}
+
+	// Forward only after the lines are durably stored, so a syslog receiver
+	// outage can neither fail the task nor change its log. Each record keeps
+	// its original (possibly runner-supplied) time for ordering.
+	for _, record := range logs {
+		p.forwardOutput(record.task, record.output, record.time)
 	}
 }
 

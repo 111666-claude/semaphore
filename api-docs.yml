@@ -1030,6 +1030,95 @@ definitions:
         type: integer
         example: 1
 
+  ProjectSyslogTarget:
+    type: object
+    properties:
+      id:
+        type: integer
+      project_id:
+        type: integer
+        minimum: 1
+      name:
+        type: string
+        example: siem-primary
+      enabled:
+        type: boolean
+        default: true
+      network:
+        type: string
+        enum: [tcp, tls, udp]
+        default: tcp
+      address:
+        type: string
+        description: receiver host and port, without credentials
+        example: siem.example:6514
+      tag:
+        type: string
+        description: RFC 5424 APP-NAME stamped on every message
+        example: semaphore
+      ca_file:
+        type: string
+        nullable: true
+        description: PEM bundle added to the system roots (TLS only)
+      server_name:
+        type: string
+        nullable: true
+        description: name checked in the receiver certificate (TLS only)
+      max_line_bytes:
+        type: integer
+        default: 4096
+      max_queue_events:
+        type: integer
+        default: 10000
+      timeout:
+        type: string
+        default: 10s
+      retry_attempts:
+        type: integer
+        default: 3
+
+  ProjectSyslogTargetRequest:
+    type: object
+    required:
+      - project_id
+      - name
+      - address
+    properties:
+      id:
+        type: integer
+        description: required on update, must equal the id in the path
+      project_id:
+        type: integer
+        minimum: 1
+      name:
+        type: string
+      enabled:
+        type: boolean
+        default: true
+      network:
+        type: string
+        enum: [tcp, tls, udp]
+        default: tcp
+      address:
+        type: string
+        example: siem.example:6514
+      tag:
+        type: string
+      ca_file:
+        type: string
+        nullable: true
+      server_name:
+        type: string
+        nullable: true
+      max_line_bytes:
+        type: integer
+      max_queue_events:
+        type: integer
+      timeout:
+        type: string
+      retry_attempts:
+        type: integer
+
   InventoryRequest:
     type: object
     properties:
@@ -2756,6 +2845,13 @@ parameters:
     type: integer
     required: true
     x-example: 21
+  syslog_target_id:
+    name: syslog_target_id
+    description: Project syslog target ID
+    in: path
+    type: integer
+    required: true
+    x-example: 3
   revision_id:
     name: revision_id
     description: workflow revision ID
@@ -4483,6 +4579,97 @@ paths:
       responses:
         204:
           description: host config deleted
+
+  /project/{project_id}/syslog_targets:
+    parameters:
+      - $ref: "#/parameters/project_id"
+    get:
+      tags:
+        - project
+      summary: Get the syslog destinations of the project
+      responses:
+        200:
+          description: syslog targets
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/ProjectSyslogTarget"
+    post:
+      tags:
+        - project
+      summary: Add a syslog destination for task output
+      parameters:
+        - name: Syslog target
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/ProjectSyslogTargetRequest"
+      responses:
+        201:
+          description: syslog target created
+          schema:
+            $ref: "#/definitions/ProjectSyslogTarget"
+        400:
+          description: invalid target
+
+  /project/{project_id}/syslog_targets/test:
+    parameters:
+      - $ref: "#/parameters/project_id"
+    post:
+      tags:
+        - project
+      summary: Test that a syslog receiver is reachable, without sending task data
+      parameters:
+        - name: Syslog target
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/ProjectSyslogTargetRequest"
+      responses:
+        200:
+          description: receiver reachable
+        502:
+          description: connection failed
+
+  /project/{project_id}/syslog_targets/{syslog_target_id}:
+    parameters:
+      - $ref: "#/parameters/project_id"
+      - $ref: "#/parameters/syslog_target_id"
+    get:
+      tags:
+        - project
+      summary: Get a syslog destination
+      responses:
+        200:
+          description: syslog target
+          schema:
+            $ref: "#/definitions/ProjectSyslogTarget"
+    put:
+      tags:
+        - project
+      summary: Update a syslog destination
+      parameters:
+        - name: Syslog target
+          in: body
+          required: true
+          schema:
+            allOf:
+              - $ref: "#/definitions/ProjectSyslogTargetRequest"
+              - type: object
+                required:
+                  - id
+      responses:
+        204:
+          description: syslog target updated
+        400:
+          description: invalid target
+    delete:
+      tags:
+        - project
+      summary: Delete a syslog destination
+      responses:
+        204:
+          description: syslog target deleted
 
   /project/{project_id}/inventory:
     parameters:

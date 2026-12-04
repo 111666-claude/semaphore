@@ -97,8 +97,10 @@ func Route(
 	runnerService server.RunnerService,
 	workflowService pro_interfaces.WorkflowService,
 	appMetrics *metrics.Metrics,
+	syslogTester projects.SyslogTargetTester,
 ) *mux.Router {
 
+	syslogTargetController := projects.NewSyslogTargetController(syslogTester)
 	projectController := &projects.ProjectController{ProjectService: projectService}
 	runnerController := runners.NewRunnerController(store, taskPool, encryptionService, jwtSigner)
 	jwksController := NewJwksController(jwtSigner)
@@ -390,6 +392,10 @@ func Route(
 	projectUserAPI.Path("/host_configs").HandlerFunc(projects.GetHostConfigs).Methods("GET", "HEAD")
 	projectUserAPI.Path("/host_configs").HandlerFunc(projects.AddHostConfig).Methods("POST")
 
+	projectUserAPI.Path("/syslog_targets").HandlerFunc(syslogTargetController.GetSyslogTargets).Methods("GET", "HEAD")
+	projectUserAPI.Path("/syslog_targets").HandlerFunc(syslogTargetController.AddSyslogTarget).Methods("POST")
+	projectUserAPI.Path("/syslog_targets/test").HandlerFunc(syslogTargetController.TestSyslogTarget).Methods("POST")
+
 	projectUserAPI.Path("/inventory").HandlerFunc(inventoryController.GetInventory).Methods("GET", "HEAD")
 	projectUserAPI.Path("/inventory").HandlerFunc(inventoryController.AddInventory).Methods("POST")
 
@@ -494,6 +500,14 @@ func Route(
 	projectHostConfigManagement.HandleFunc("/{host_config_id}", projects.GetHostConfigs).Methods("GET", "HEAD")
 	projectHostConfigManagement.HandleFunc("/{host_config_id}", projects.UpdateHostConfig).Methods("PUT")
 	projectHostConfigManagement.HandleFunc("/{host_config_id}", projects.RemoveHostConfig).Methods("DELETE")
+
+	projectSyslogTargetManagement := projectUserAPI.PathPrefix("/syslog_targets").Subrouter()
+	projectSyslogTargetManagement.Use(syslogTargetController.SyslogTargetMiddleware)
+
+	projectSyslogTargetManagement.HandleFunc("/{syslog_target_id}", syslogTargetController.GetSyslogTargets).Methods("GET", "HEAD")
+	projectSyslogTargetManagement.HandleFunc("/{syslog_target_id}", syslogTargetController.UpdateSyslogTarget).Methods("PUT")
+	projectSyslogTargetManagement.HandleFunc("/{syslog_target_id}", syslogTargetController.RemoveSyslogTarget).Methods("DELETE")
+	projectSyslogTargetManagement.HandleFunc("/{syslog_target_id}/test", syslogTargetController.TestSyslogTarget).Methods("POST")
 
 	projectInventoryManagement := projectUserAPI.PathPrefix("/inventory").Subrouter()
 	projectInventoryManagement.Use(projects.InventoryMiddleware)

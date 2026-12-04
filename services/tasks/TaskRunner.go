@@ -473,6 +473,12 @@ func (t *TaskRunner) finishRun(actor audit.Actor) {
 	t.recordComplete(actor)
 	t.pool.queueEvents <- PoolEvent{EventTypeFinished, t}
 
+	// Emit the single syslog terminal event from this one completion point.
+	// It runs after the finished event so any output line already handed to
+	// the log pipeline precedes it; the forwarder additionally de-duplicates
+	// per target if a terminal status is reported more than once.
+	t.pool.forwardTerminal(t)
+
 	// Notify the workflow service that this task finished so it can progress the
 	// run (launch downstream nodes, create the next approval, or finalize the
 	// run). This is the single completion point shared by the local (deferred

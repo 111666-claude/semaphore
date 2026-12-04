@@ -417,6 +417,22 @@ type HostConfigManager interface {
 	DeleteHostConfig(projectID int, hostConfigID int) error
 }
 
+// SyslogTargetManager handles the optional per-project syslog destinations
+// that forward task output. Every query is project-scoped.
+type SyslogTargetManager interface {
+	GetSyslogTarget(projectID int, targetID int) (ProjectSyslogTarget, error)
+	GetSyslogTargets(projectID int, params RetrieveQueryParams) ([]ProjectSyslogTarget, error)
+	// GetEnabledSyslogTargets returns the enabled targets of one project for
+	// the forwarding service.
+	GetEnabledSyslogTargets(projectID int) ([]ProjectSyslogTarget, error)
+	// GetAllEnabledSyslogTargets returns the enabled targets of every project
+	// for the forwarding service's periodic refresh.
+	GetAllEnabledSyslogTargets() ([]ProjectSyslogTarget, error)
+	UpdateSyslogTarget(target ProjectSyslogTarget) error
+	CreateSyslogTarget(target ProjectSyslogTarget) (ProjectSyslogTarget, error)
+	DeleteSyslogTarget(projectID int, targetID int) error
+}
+
 // EnvironmentManager handles environment-related operations
 type EnvironmentManager interface {
 	GetEnvironment(projectID int, environmentID int) (Environment, error)
@@ -758,6 +774,7 @@ type Store interface {
 	InventorySourceManager
 	RepositoryManager
 	HostConfigManager
+	SyslogTargetManager
 	EnvironmentManager
 	AccessKeyManager
 	IntegrationManager
@@ -959,6 +976,14 @@ var ViewProps = ObjectProps{
 var HostConfigProps = ObjectProps{
 	TableName:            "project__host_config",
 	Type:                 reflect.TypeFor[HostConfig](),
+	PrimaryColumnName:    "id",
+	SortableColumns:      []string{"name"},
+	DefaultSortingColumn: "name",
+}
+
+var SyslogTargetProps = ObjectProps{
+	TableName:            "project__syslog_target",
+	Type:                 reflect.TypeFor[ProjectSyslogTarget](),
 	PrimaryColumnName:    "id",
 	SortableColumns:      []string{"name"},
 	DefaultSortingColumn: "name",

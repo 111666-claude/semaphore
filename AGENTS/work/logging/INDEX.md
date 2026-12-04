@@ -8,3 +8,4 @@ already emit diagnostic debug output.
 | Adding debug statements to a subsystem, or choosing a `context` namespace | `debug-filter.md` |
 | Debugging a runner, schedule, git or auth problem and wanting only that subsystem's DEBUG output | `debug-filter.md` |
 | Changing `--log-level` / `--debug-filter` handling in the CLI or the syslog hooks | `debug-filter.md` |
+| Touching per-project syslog forwarding of task output (targets table, RFC5424 worker, secret masking, retries, task-pool hooks) | `project-syslog-forwarding.md` |
