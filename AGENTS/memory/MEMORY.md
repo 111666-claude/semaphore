@@ -8,6 +8,13 @@ only when the task touches that topic. Keep this file under 150 lines.
 
 - Every solution must work in High Availability mode and be secure by design; no global variables
   in Go code — these are the owner's standing constraints for this repo.
+- Per-run **silent alerts** (2026-12-04, uid483): `db.Task.Silent` (column `task.silent`, migration
+  `v2.21.11`) is the single gate — `TaskRunner.shouldSkipStatusAlert` returns true for it on every
+  status/channel, so duplicate terminal calls never补发. `db.TaskParams.Silent` (same migration on
+  `project__task_params`) is copied by `TaskParams.CreateTask`, covering schedule/integration starts;
+  the UI switch is `newTask-silent` / `scheduleForm-silent`. It is a run snapshot only — never written
+  back to template/schedule — and `audit.TaskCreate/CompleteMetadata.Silent` records it. E2E:
+  `tests/e2e/silent-alerts.md`; live-verified with the local stand and a real runner.
 - Never run tasks on the public demo stand `https://semaphore.orbantix.com` (login `demo`/`demo`,
   role task_runner) — it is public; details in `ui-stands.md`.
 - Before repeating a release-notes claim, `git grep` the tag tree (`git grep <term> vX.Y.Z -- '*.go'`) —

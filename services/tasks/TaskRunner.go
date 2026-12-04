@@ -495,7 +495,7 @@ func (t *TaskRunner) FailDispatch() {
 // recordComplete is shared by finishRun and the paths that end a task without it.
 func (t *TaskRunner) recordComplete(actor audit.Actor) {
 	endReason, _ := t.endReason.Load().(string)
-	meta := audit.TaskCompleteMetadata{Result: string(t.Task.Status), EndReason: endReason, TemplateID: t.Task.TemplateID}
+	meta := audit.TaskCompleteMetadata{Result: string(t.Task.Status), EndReason: endReason, TemplateID: t.Task.TemplateID, Silent: t.Task.Silent}
 	if t.Task.UserID != nil {
 		meta.InitiatorID = *t.Task.UserID
 	}

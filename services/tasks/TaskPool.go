@@ -611,6 +611,9 @@ func applyDBPersistedTaskSnapshot(dst *db.Task, src db.Task) {
 	dst.CommitMessage = src.CommitMessage
 	dst.Artifacts = src.Artifacts
 	dst.EffectiveInventoryID = src.EffectiveInventoryID
+	// Silent is immutable for a run but must survive a DB-backed refresh on
+	// another HA node so the notification gate keeps its decision.
+	dst.Silent = src.Silent
 }
 
 // StoreRemoteTaskOutputs validates and persists the outputs document a runner
@@ -1397,7 +1400,7 @@ func (p *TaskPool) AddTaskFrom(
 
 // taskCreateMetadata takes the trigger from the caller because the API binds source IDs from the request body.
 func taskCreateMetadata(trigger string, task db.Task) audit.TaskCreateMetadata {
-	meta := audit.TaskCreateMetadata{Trigger: trigger, TemplateID: task.TemplateID}
+	meta := audit.TaskCreateMetadata{Trigger: trigger, TemplateID: task.TemplateID, Silent: task.Silent}
 	if task.BuildTaskID != nil {
 		meta.ParentTaskID = *task.BuildTaskID
 	}

@@ -1836,6 +1836,14 @@ definitions:
         type: string
       message:
         type: string
+      silent:
+        type: boolean
+        description: >
+          Per-run "silent alerts" option. When true, success/failure and
+          approval-request notifications are suppressed for this run only; the
+          task status, logs and audit records are unaffected, and the template
+          or schedule defaults used by the next run are not changed.
+        example: false
       inventory_id:
         type: integer
       params:
@@ -1913,6 +1921,13 @@ definitions:
         type: string
       message:
         type: string
+      silent:
+        type: boolean
+        description: >
+          Per-run silent-alerts option applied to every task the schedule or
+          integration starts. It is copied onto each run's task row and affects
+          that run's notifications only; it never changes the template defaults.
+        example: false
 #      inventory_id:
 #        type: integer
 #        x-nullable: true

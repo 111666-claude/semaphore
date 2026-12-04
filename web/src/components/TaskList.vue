@@ -69,7 +69,24 @@
       </template>
 
       <template v-slot:item.status="{ item }">
-        <TaskStatus :status="item.status"/>
+        <div class="d-flex align-center">
+          <TaskStatus :status="item.status"/>
+          <v-tooltip
+            v-if="item.silent"
+            location="top"
+            transition="fade-transition"
+          >
+            <template v-slot:activator="{ props }">
+              <v-icon
+                v-bind="props"
+                size="x-small"
+                class="ml-1 TaskList__silentIcon"
+                data-testid="taskList-rowSilent"
+              >mdi-bell-off-outline</v-icon>
+            </template>
+            <span>{{ $t('silentAlerts') }}</span>
+          </v-tooltip>
+        </div>
       </template>
 
       <template v-slot:item.start="{ item }">
@@ -151,6 +168,12 @@
 
 .TaskList__rowIcon.v-theme--dark {
   color: #fff;
+}
+
+// The bell-off marker on a silent run's status cell: quiet enough not to compete
+// with the status icon, but present for audit-at-a-glance in the history list.
+.TaskList__silentIcon {
+  opacity: .65;
 }
 
 // The rows-per-page select of Vuetify 2 (dense, no details): the number 1 px and the arrow 3 px

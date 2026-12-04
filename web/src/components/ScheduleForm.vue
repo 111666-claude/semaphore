@@ -162,6 +162,17 @@
           v-model="item.task_params"
         />
 
+        <v-switch
+          v-model="item.task_params.silent"
+          :label="$t('silentAlerts')"
+          :hint="$t('silentAlertsHint')"
+          persistent-hint
+          :disabled="formSaving"
+          color="primary"
+          density="compact"
+          class="ScheduleForm__silent"
+          data-testid="scheduleForm-silent"
+        />
       </v-card-text>
     </v-card>
 
@@ -411,6 +422,10 @@
 
 .ScheduleForm__upgrade.v-chip {
   --v-chip-height: 24px;
+}
+
+.ScheduleForm__silent {
+  margin-top: 4px;
 }
 
 .ScheduleForm {

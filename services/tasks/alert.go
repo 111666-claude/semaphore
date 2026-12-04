@@ -41,6 +41,14 @@ type alertChat struct {
 }
 
 func (t *TaskRunner) shouldSkipStatusAlert() bool {
+	// The per-run silent flag wins over every standing template preference and
+	// applies to every notifiable status (success/failure/approval request) and
+	// every channel. It is read from the persisted task snapshot, so a repeated
+	// terminal callback, a duplicate finalize or an HA hydration reaches the same
+	// decision and can never re-send a suppressed alert.
+	if t.Task.Silent {
+		return true
+	}
 	if t.Template.SuppressSuccessAlerts && t.Task.Status == task_logger.TaskSuccessStatus {
 		return true
 	}

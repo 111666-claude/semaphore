@@ -17,6 +17,11 @@ type TaskParams struct {
 	InventoryID   *int    `db:"inventory_id" json:"inventory_id,omitempty" backup:"-"`
 	InventoryName *string `db:"-" json:"-" backup:"inventory_name"`
 
+	// Silent carries the per-run "silent alerts" option of a schedule or
+	// integration start. CreateTask copies it onto the task row; it changes
+	// notification dispatch for that one run only and is never a template default.
+	Silent bool `db:"silent" json:"silent,omitempty"`
+
 	Params MapStringAnyField `db:"params" json:"params,omitempty"`
 }
 
@@ -29,6 +34,7 @@ func (p TaskParams) CreateTask(templateID int) (task Task) {
 		Message:     p.Message,
 		Version:     p.Version,
 		InventoryID: p.InventoryID,
+		Silent:      p.Silent,
 		Params:      p.Params,
 		TemplateID:  templateID,
 	}

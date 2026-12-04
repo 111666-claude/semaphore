@@ -105,6 +105,9 @@ export default {
   newKey: '新密钥',
   create: '创建',
   newTask: '新任务',
+  silentAlerts: '静默告警',
+  silentAlertsHint:
+    '仅本次运行不发送成功或失败通知。任务日志、状态与审计记录仍会保留；下一次运行恢复使用模板和定时任务的默认设置。',
   cantDeleteThe: '无法删除 {objectTitle}',
   theCantBeDeletedBecauseItUsedByTheResourcesBelow: '{objectTitle} 无法删除，因为它被以下资源使用',
   projectName: '项目名称',

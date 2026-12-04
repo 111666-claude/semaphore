@@ -142,6 +142,9 @@ export default {
   newKey: 'New Key',
   create: 'Create',
   newTask: 'New Task',
+  silentAlerts: 'Silent alerts',
+  silentAlertsHint:
+    'Do not send success or failure notifications for this run only. Logs, status and audit records are kept; the next run uses the template and schedule defaults again.',
   cantDeleteThe: "Can't delete the {objectTitle}",
   theCantBeDeletedBecauseItUsedByTheResourcesBelow:
     "The {objectTitle} can't be deleted because it used by the resources below",

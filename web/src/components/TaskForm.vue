@@ -226,6 +226,18 @@
       @change="setArgs"
     />
 
+    <v-switch
+      v-model="item.silent"
+      :label="$t('silentAlerts')"
+      :hint="$t('silentAlertsHint')"
+      persistent-hint
+      :disabled="formSaving"
+      color="primary"
+      density="compact"
+      class="TaskForm__silent"
+      data-testid="newTask-silent"
+    />
+
   </v-form>
 </template>
 <script>
@@ -581,5 +593,11 @@ export default {
   .v-select__selection {
     margin-inline: 4px;
   }
+}
+
+// The per-run silent-alerts switch sits after the app-specific options; its hint
+// explains the scope (this run only) so it is not mistaken for a template setting.
+.TaskForm__silent {
+  margin-top: 4px;
 }
 </style>

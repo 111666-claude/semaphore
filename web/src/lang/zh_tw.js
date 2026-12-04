@@ -106,6 +106,9 @@ export default {
   newKey: '新增金鑰',
   create: '建立',
   newTask: '新增任務',
+  silentAlerts: '靜默告警',
+  silentAlertsHint:
+    '僅本次執行不發送成功或失敗通知。任務日誌、狀態與審計記錄仍會保留；下一次執行恢復使用範本與排程的預設設定。',
   cantDeleteThe: '無法刪除 {objectTitle}',
   theCantBeDeletedBecauseItUsedByTheResourcesBelow: '{objectTitle} 無法刪除，因為以下資源正在使用它',
   projectName: '專案名稱',

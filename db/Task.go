@@ -72,6 +72,13 @@ type Task struct {
 	UserID        *int `db:"user_id" json:"user_id,omitempty"`
 	IntegrationID *int `db:"integration_id" json:"integration_id,omitempty"`
 	ScheduleID    *int `db:"schedule_id" json:"schedule_id,omitempty"`
+	// Silent is the per-run "silent alerts" option. When true, every notification
+	// for this run (success/failure and approval-request alerts on all channels)
+	// is suppressed, while the task still runs, persists its real status and logs
+	// and writes audit events. It is a snapshot of the start request: it is never
+	// written back to the template or the schedule, so a later run defaults to the
+	// template's and schedule's own alert settings again.
+	Silent bool `db:"silent" json:"silent,omitempty"`
 	// RunnerID is set while a task is assigned to a remote runner (cleared when the task finishes).
 	// Used so runner progress API can authorize updates on any HA node.
 	RunnerID *int `db:"runner_id" json:"-"`

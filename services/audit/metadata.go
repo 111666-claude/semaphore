@@ -279,6 +279,9 @@ type TaskCreateMetadata struct {
 	IntegrationID int    `json:"integration_id,omitempty"`
 	ParentTaskID  int    `json:"parent_task_id,omitempty"`
 	WorkflowRunID int    `json:"workflow_run_id,omitempty"`
+	// Silent records that this run was started with the per-run silent-alerts
+	// option, so the audit trail can distinguish a quiet run from a normal one.
+	Silent bool `json:"silent,omitempty"`
 }
 
 type TaskCompleteMetadata struct {
@@ -288,6 +291,9 @@ type TaskCompleteMetadata struct {
 	TemplateID  int    `json:"template_id"`
 	InitiatorID int    `json:"initiator_id,omitempty"`
 	DurationMS  int64  `json:"duration_ms"`
+	// Silent is the run's per-run notification option; status is recorded
+	// independently of it so a silenced failure stays a failure in the audit.
+	Silent bool `json:"silent,omitempty"`
 }
 
 type TaskMetadata struct {
