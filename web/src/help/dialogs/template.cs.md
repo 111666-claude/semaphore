@@ -103,6 +103,18 @@ například `ansible`. Použijte ho, když je `ansible.cfg` projektu v podadres�
 čte tento soubor z aktuálního adresáře. Cesta k playbooku zůstává relativní ke kořeni
 repozitáře. Cesta nesmí být absolutní a nesmí vést mimo repozitář.
 
+## Vlastní konfigurační soubor Ansible {#templateForm-ansibleConfigToggle}
+
+Zobrazí se u šablon Ansible.
+
+Vybere jeden soubor `ansible.cfg` z úložiště a načte ho pro každý úkol šablony prostřednictvím `ANSIBLE_CONFIG`, místo aby Ansible nechával konfiguraci vyhledávat samostatně. Použijte, když dvě šablony jednoho úložiště potřebují různá nastavení Ansible. Zrušením zaškrtnutí vrátíte vyhledávání zpět Ansible.
+
+## Konfigurační soubor Ansible {#templateForm-ansibleConfig}
+
+Zobrazí se, když je zaškrtnuto **Vlastní konfigurační soubor Ansible**. Povinné.
+
+Konfigurační soubor jako cesta od kořene úložiště, například `environments/production/ansible.cfg`. Cesta musí zůstat uvnitř úložiště: absolutní cesty, `..` vedoucí ven a symbolické odkazy ukazující mimo úložiště jsou odmítnuty a soubor musí existovat v pracovním kopii. Když je pole prázdné, Ansible si zachová běžné vyhledávání (`ansible.cfg` vedle playbooku, `ANSIBLE_CONFIG` prostředí, `~/.ansible.cfg`).
+
 ## Inventář {#templateForm-inventoryId}
 
 Zobrazí se u šablon Ansible, Terraform, OpenTofu a Terragrunt.

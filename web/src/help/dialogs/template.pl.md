@@ -106,6 +106,18 @@ w podkatalogu, ponieważ Ansible odczytuje ten plik z bieżącego katalogu. Ści
 względna wobec katalogu głównego repozytorium. Ścieżka nie może być bezwzględna i nie może wychodzić
 poza repozytorium.
 
+## Niestandardowy plik konfiguracji Ansible {#templateForm-ansibleConfigToggle}
+
+Wyświetlane dla szablonów Ansible.
+
+Wybiera jeden plik `ansible.cfg` z repozytorium i ładuje go dla każdego zadania szablonu przez `ANSIBLE_CONFIG`, zamiast pozwalać Ansible samemu wykrywać konfigurację. Użyj, gdy dwa szablony jednego repozytorium potrzebują różnych ustawień Ansible. Odznacz, aby przywrócić wykrywanie przez Ansible.
+
+## Plik konfiguracji Ansible {#templateForm-ansibleConfig}
+
+Wyświetlane, gdy **Niestandardowy plik konfiguracji Ansible** jest zaznaczone. Wymagane.
+
+Plik konfiguracji jako ścieżka od katalogu głównego repozytorium, na przykład `environments/production/ansible.cfg`. Ścieżka musi pozostać wewnątrz repozytorium: ścieżki bezwzględne, `..` prowadzące na zewnątrz i dowiązania symboliczne wskazujące poza repozytorium są odrzucane, a plik musi istnieć w checkoutcie. Gdy pole jest puste, Ansible zachowuje normalne wykrywanie (`ansible.cfg` obok playbooka, `ANSIBLE_CONFIG` środowiska, `~/.ansible.cfg`).
+
 ## Inwentarz {#templateForm-inventoryId}
 
 Wyświetlane dla szablonów Ansible, Terraform, OpenTofu i Terragrunt.

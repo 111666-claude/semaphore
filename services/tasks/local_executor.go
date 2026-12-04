@@ -1087,6 +1087,24 @@ func (t *LocalExecutor) Prepare(username string, incomingVersion *string, alias 
 		return
 	}
 
+	// Same defense for the Ansible config a template selected: the stored value
+	// may predate the validation, and the actual checkout (symlinks, existence)
+	// is checked again when the command is built.
+	if t.Template.App == db.AppAnsible {
+		var ansibleParams db.AnsibleTemplateParams
+		if fillErr := t.Template.FillParams(&ansibleParams); fillErr != nil {
+			err = fillErr
+			t.Log(err.Error())
+			return
+		}
+		if configPath := strings.TrimSpace(ansibleParams.AnsibleConfig); configPath != "" {
+			if err = db.ValidateRepositoryRelativePath(configPath, "template ansible config file"); err != nil {
+				t.Log(err.Error())
+				return
+			}
+		}
+	}
+
 	environmentVariables, err := t.getEnvironmentENV()
 	if err != nil {
 		return

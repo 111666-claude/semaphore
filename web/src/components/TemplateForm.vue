@@ -351,6 +351,30 @@
               :disabled="formSaving"
               data-testid="templateForm-workingDirectory"
             ></v-text-field>
+
+            <v-checkbox
+              class="mt-0"
+              v-model="showAnsibleConfigField"
+              :label="$t('ansibleConfigToggleLabel')"
+              :disabled="formSaving"
+              data-testid="templateForm-ansibleConfigToggle"
+            ></v-checkbox>
+
+            <v-text-field
+              v-if="showAnsibleConfigField"
+              v-model="item.task_params.ansible_config"
+              :label="$t('ansibleConfig')"
+              :rules="[
+                (v) => !!(v && v.trim()) || $t('ansible_config_required'),
+                (v) => !v || isRepositoryRelativePath(v) || $t('ansible_config_inside_repository'),
+              ]"
+              variant="outlined"
+              density="compact"
+              required
+              :disabled="formSaving"
+              placeholder="environments/production/ansible.cfg"
+              data-testid="templateForm-ansibleConfig"
+            ></v-text-field>
           </div>
         </div>
 
@@ -1030,6 +1054,7 @@ import AppsMixin from '@/components/AppsMixin';
 import RichEditor from '@/components/RichEditor.vue';
 import DropdownCard from '@/components/DropdownCard.vue';
 import CollapsibleSection from '@/components/CollapsibleSection.vue';
+import isRepositoryRelativePath from '@/lib/path';
 import SurveyVars from './SurveyVars';
 
 export default {
@@ -1202,6 +1227,26 @@ export default {
       },
     },
 
+    // The ansible.cfg selection lives in task_params (AnsibleTemplateParams),
+    // unlike working_directory which has its own column. The toggle keeps the
+    // field hidden for templates that rely on Ansible's own discovery.
+    showAnsibleConfigField: {
+      get() {
+        const params = this.item?.task_params || {};
+        return params.ansible_config != null && params.ansible_config !== '';
+      },
+      set(enabled) {
+        if (!this.item.task_params) {
+          this.item.task_params = {};
+        }
+        if (enabled) {
+          this.item.task_params.ansible_config = this.item.task_params.ansible_config || '';
+        } else {
+          delete this.item.task_params.ansible_config;
+        }
+      },
+    },
+
     // The image override is only honoured by the container-based executors, which
     // are themselves paid features: Docker in PRO, Kubernetes in Enterprise.
     isExecutorImageAvailable() {
@@ -1347,6 +1392,8 @@ export default {
   },
 
   methods: {
+    isRepositoryRelativePath,
+
     async loadBranches() {
       if (this.repositoryId == null || !this.canRead) {
         return;

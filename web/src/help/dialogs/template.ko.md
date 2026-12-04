@@ -95,6 +95,18 @@ Ansible은 현재 디렉터리에서 그 파일을 읽으므로, 프로젝트의
 사용하세요. 플레이북 경로는 여전히 리포지토리 루트를 기준으로 합니다. 경로는 절대 경로일 수 없으며 리포지토리
 밖으로 나갈 수 없습니다.
 
+## 사용자 정의 Ansible 구성 파일 {#templateForm-ansibleConfigToggle}
+
+Ansible 템플릿에 표시됩니다.
+
+저장소에서 `ansible.cfg` 하나를 선택해 Ansible이 스스로 구성을 찾게 두는 대신 `ANSIBLE_CONFIG`로 템플릿의 모든 작업에 해당 파일을 로드합니다. 같은 저장소의 두 템플릿이 서로 다른 Ansible 설정이 필요할 때 사용하세요. 체크를 해제하면 구성 탐색이 Ansible로 돌아갑니다.
+
+## Ansible 구성 파일 {#templateForm-ansibleConfig}
+
+**사용자 정의 Ansible 구성 파일**이 체크된 경우 표시됩니다. 필수 항목입니다.
+
+저장소 루트에서 시작하는 경로로 구성 파일을 지정합니다. 예: `environments/production/ansible.cfg`. 경로는 저장소 내부에 머물러야 합니다. 절대 경로, 외부로 빠져나가는 `..`, 저장소 외부를 가리키는 심볼릭 링크는 거부되며 파일은 체크아웃에 존재해야 합니다. 필드가 비어 있으면 Ansible은 일반적인 탐색(플레이북 옆의 `ansible.cfg`, 환경의 `ANSIBLE_CONFIG`, `~/.ansible.cfg`)을 유지합니다.
+
 ## 인벤토리 {#templateForm-inventoryId}
 
 Ansible, Terraform, OpenTofu, Terragrunt 템플릿에 표시됩니다.

@@ -75,6 +75,18 @@ Ansible のテンプレートで表示されます。
 
 `ansible-playbook` と `ansible-galaxy` が実行されるディレクトリで、リポジトリのルートからのパスで指定します。例: `ansible`。Ansible はそのファイルを現在のディレクトリから読み込むため、プロジェクトの `ansible.cfg` がサブディレクトリにある場合に使います。プレイブックのパスは、引き続きリポジトリのルートからの相対パスです。パスは絶対パスにできず、リポジトリの外に出ることもできません。
 
+## カスタム Ansible 設定ファイル {#templateForm-ansibleConfigToggle}
+
+Ansible テンプレートに表示されます。
+
+リポジトリ内の `ansible.cfg` を 1 つ選び、Ansible が独自に設定を探す代わりに、`ANSIBLE_CONFIG` を通じてテンプレートのすべてのタスクでそのファイルを読み込みます。同じリポジトリの 2 つのテンプレートで異なる Ansible 設定が必要な場合に使います。チェックを外すと、設定の探索が Ansible に戻ります。
+
+## Ansible 設定ファイル {#templateForm-ansibleConfig}
+
+**カスタム Ansible 設定ファイル**にチェックを入れると表示されます。必須です。
+
+リポジトリのルートからのパスで設定ファイルを指定します。例: `environments/production/ansible.cfg`。パスはリポジトリ内に留まる必要があります。絶対パス、外部に出る `..`、リポジトリの外を指すシンボリックリンクは拒否され、ファイルはチェックアウトに存在しなければなりません。フィールドが空の場合、Ansible は通常の探索（プレイブックの隣の `ansible.cfg`、環境の `ANSIBLE_CONFIG`、`~/.ansible.cfg`）を維持します。
+
 ## インベントリ {#templateForm-inventoryId}
 
 Ansible、Terraform、OpenTofu、Terragrunt のテンプレートで表示されます。

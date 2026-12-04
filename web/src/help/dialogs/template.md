@@ -104,6 +104,25 @@ subdirectory, since Ansible reads the file from the current directory. The playb
 relative to the root of the repository. The path can not be absolute and can not lead out of the
 repository.
 
+## Custom Ansible configuration file {#templateForm-ansibleConfigToggle}
+
+Shown for Ansible templates.
+
+Picks one `ansible.cfg` from the repository and loads it for every task of the template through
+`ANSIBLE_CONFIG`, instead of letting Ansible discover a configuration on its own. Use it when two
+templates of one repository need different Ansible settings. Clear it to hand discovery back to
+Ansible.
+
+## Ansible config file {#templateForm-ansibleConfig}
+
+Shown when **Custom Ansible configuration file** is ticked. Required.
+
+The configuration file as a path from the root of the repository, for example
+`environments/production/ansible.cfg`. The path must stay inside the repository: absolute paths,
+`..` leading outside, and symbolic links pointing out of the repository are rejected, and the
+file must exist in the checkout. When the field is empty, Ansible keeps its normal discovery
+(`ansible.cfg` next to the playbook, `ANSIBLE_CONFIG` of the environment, `~/.ansible.cfg`).
+
 ## Inventory {#templateForm-inventoryId}
 
 Shown for Ansible, Terraform, OpenTofu and Terragrunt templates.

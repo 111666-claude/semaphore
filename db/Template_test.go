@@ -216,3 +216,53 @@ func TestTemplateValidate_GalaxyArgs(t *testing.T) {
 	tpl = newTemplate(MapStringAnyField{"galaxy_collection_args": "--pre"})
 	assert.ErrorContains(t, tpl.Validate(), "invalid task params")
 }
+
+func TestTemplateValidate_AnsibleConfig(t *testing.T) {
+	util.Config = &util.ConfigType{Apps: map[string]util.App{string(AppAnsible): {}}}
+	defer func() { util.Config = nil }()
+
+	inventoryID := 1
+	newTemplate := func(taskParams MapStringAnyField) Template {
+		return Template{
+			Name:        "test",
+			Playbook:    "playbook.yml",
+			App:         AppAnsible,
+			InventoryID: &inventoryID,
+			TaskParams:  taskParams,
+		}
+	}
+
+	t.Run("no config keeps discovery", func(t *testing.T) {
+		tpl := newTemplate(MapStringAnyField{})
+		assert.NoError(t, tpl.Validate())
+	})
+
+	t.Run("relative path inside the repository", func(t *testing.T) {
+		tpl := newTemplate(MapStringAnyField{
+			"ansible_config": "group-a/ansible.cfg",
+		})
+		assert.NoError(t, tpl.Validate())
+	})
+
+	for _, bad := range []string{
+		"/etc/ansible.cfg",
+		"../ansible.cfg",
+		"a/../../ansible.cfg",
+		`..\ansible.cfg`,
+		"C:/ansible.cfg",
+	} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			tpl := newTemplate(MapStringAnyField{"ansible_config": bad})
+			assert.Error(t, tpl.Validate())
+		})
+	}
+
+	t.Run("only validated for ansible templates", func(t *testing.T) {
+		tpl := Template{
+			Name:       "shell",
+			Playbook:   "run.sh",
+			TaskParams: MapStringAnyField{"ansible_config": "../ansible.cfg"},
+		}
+		assert.NoError(t, tpl.Validate())
+	})
+}

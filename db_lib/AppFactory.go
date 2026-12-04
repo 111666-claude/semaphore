@@ -8,6 +8,11 @@ import (
 func CreateApp(template db.Template, repository db.Repository, inventory db.Inventory, logger task_logger.Logger) LocalApp {
 	switch template.App {
 	case db.AppAnsible:
+		var params db.AnsibleTemplateParams
+		// A template that reached the database without a valid task_params
+		// (backup restore, older clients) simply runs without an explicit config.
+		_ = template.FillParams(&params)
+
 		return &AnsibleApp{
 			Template:   template,
 			Repository: repository,
@@ -15,6 +20,7 @@ func CreateApp(template db.Template, repository db.Repository, inventory db.Inve
 			Playbook: &AnsiblePlaybook{
 				TemplateID:       template.ID,
 				WorkingDirectory: template.WorkingDirectory,
+				AnsibleConfig:    params.AnsibleConfig,
 				Repository:       repository,
 				Logger:           logger,
 			},

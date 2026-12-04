@@ -105,6 +105,18 @@ submap staat, omdat Ansible het bestand uit de huidige map leest. Het pad van he
 relatief ten opzichte van de hoofdmap van de repository. Het pad kan niet absoluut zijn en kan niet
 buiten de repository leiden.
 
+## Aangepast Ansible-configuratiebestand {#templateForm-ansibleConfigToggle}
+
+Getoond voor Ansible-sjablonen.
+
+Kiest één `ansible.cfg` uit de repository en laadt die voor elke taak van het sjabloon via `ANSIBLE_CONFIG`, in plaats van Ansible zelf een configuratie te laten zoeken. Gebruik dit wanneer twee sjablonen van één repository verschillende Ansible-instellingen nodig hebben. Schakel uit om het zoeken terug aan Ansible te geven.
+
+## Ansible-configuratiebestand {#templateForm-ansibleConfig}
+
+Getoond wanneer **Aangepast Ansible-configuratiebestand** is aangevinkt. Verplicht.
+
+Het configuratiebestand als pad vanaf de hoofdmap van de repository, bijvoorbeeld `environments/production/ansible.cfg`. Het pad moet binnen de repository blijven: absolute paden, `..` dat naar buiten leidt en symbolische koppelingen die buiten de repository wijzen, worden geweigerd, en het bestand moet in de checkout bestaan. Wanneer het veld leeg is, behoudt Ansible zijn normale zoekgedrag (`ansible.cfg` naast het playbook, `ANSIBLE_CONFIG` van de omgeving, `~/.ansible.cfg`).
+
 ## Inventaris {#templateForm-inventoryId}
 
 Wordt getoond voor Ansible-, Terraform-, OpenTofu- en Terragrunt-sjablonen.

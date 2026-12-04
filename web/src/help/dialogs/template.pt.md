@@ -108,6 +108,18 @@ encontra num subdiretório, uma vez que o Ansible lê o ficheiro a partir do dir
 caminho do playbook continua relativo à raiz do repositório. O caminho não pode ser absoluto nem
 sair do repositório.
 
+## Ficheiro de configuração personalizado do Ansible {#templateForm-ansibleConfigToggle}
+
+Apresentado nos modelos Ansible.
+
+Escolhe um ficheiro `ansible.cfg` do repositório e carrega-o em cada tarefa do modelo através de `ANSIBLE_CONFIG`, em vez de deixar o Ansible descobrir a configuração por conta própria. Use quando dois modelos de um repositório precisam de definições diferentes do Ansible. Desmarque para devolver a descoberta ao Ansible.
+
+## Ficheiro de configuração do Ansible {#templateForm-ansibleConfig}
+
+Apresentado quando **Ficheiro de configuração personalizado do Ansible** está marcado. Obrigatório.
+
+O ficheiro de configuração como caminho a partir da raiz do repositório, por exemplo `environments/production/ansible.cfg`. O caminho tem de permanecer dentro do repositório: caminhos absolutos, `..` que sai para fora e ligações simbólicas que apontam para fora do repositório são rejeitados, e o ficheiro tem de existir no checkout. Quando o campo está vazio, o Ansible mantém a descoberta normal (`ansible.cfg` junto do playbook, `ANSIBLE_CONFIG` do ambiente, `~/.ansible.cfg`).
+
 ## Inventário {#templateForm-inventoryId}
 
 Apresentado para modelos Ansible, Terraform, OpenTofu e Terragrunt.

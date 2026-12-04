@@ -105,6 +105,18 @@ bir yol olarak, örneğin `ansible`. Projenin `ansible.cfg` dosyası bir alt diz
 kullanın, çünkü Ansible bu dosyayı geçerli dizinden okur. Playbook yolu yine deponun köküne
 göredir. Yol mutlak olamaz ve deponun dışına çıkamaz.
 
+## Özel Ansible yapılandırma dosyası {#templateForm-ansibleConfigToggle}
+
+Ansible şablonlarında gösterilir.
+
+Ansible'ın yapılandırmayı kendi başına bulmasına izin vermek yerine depodan bir `ansible.cfg` seçer ve `ANSIBLE_CONFIG` aracılığıyla şablonun her görevi için onu yükler. Aynı deponun iki şablonunun farklı Ansible ayarlarına ihtiyaç duyduğunda kullanın. Keşfi Ansible'a geri vermek için işareti kaldırın.
+
+## Ansible yapılandırma dosyası {#templateForm-ansibleConfig}
+
+**Özel Ansible yapılandırma dosyası** işaretlendiğinde gösterilir. Zorunludur.
+
+Yapılandırma dosyası, depo kökünden başlayan bir yol olarak, örneğin `environments/production/ansible.cfg`. Yol deponun içinde kalmalıdır: mutlak yollar, dışarı çıkan `..` ve deponun dışını gösteren sembolik bağlantılar reddedilir ve dosya checkout'ta bulunmalıdır. Alan boşken Ansible normal keşfini korur (playbook'un yanındaki `ansible.cfg`, ortamın `ANSIBLE_CONFIG` değeri, `~/.ansible.cfg`).
+
 ## Envanter {#templateForm-inventoryId}
 
 Ansible, Terraform, OpenTofu ve Terragrunt şablonlarında gösterilir.

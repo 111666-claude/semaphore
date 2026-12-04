@@ -287,6 +287,15 @@ type AnsibleTemplateParams struct {
 	// Only flags allowed by galaxy.ValidateInstallArgs are accepted.
 	GalaxyRoleArgs       []string `json:"galaxy_role_args"`
 	GalaxyCollectionArgs []string `json:"galaxy_collection_args"`
+
+	// AnsibleConfig is a repository-relative path of an ansible.cfg that
+	// replaces Ansible's configuration discovery for this template's tasks
+	// (ANSIBLE_CONFIG). Empty means Ansible keeps its built-in discovery
+	// (ansible.cfg next to the playbook, ANSIBLE_CONFIG of the environment,
+	// ~/.ansible.cfg). The path is validated lexically when the template is
+	// stored and again against the actual checkout before a task starts,
+	// including a symlink check, so it can never point outside the repository.
+	AnsibleConfig string `json:"ansible_config,omitempty"`
 }
 
 func (p AnsibleTemplateParams) ValidateGalaxyArgs() error {
@@ -557,6 +566,11 @@ func (tpl *Template) Validate() error {
 		}
 		if err := params.ValidateGalaxyArgs(); err != nil {
 			return err
+		}
+		if strings.TrimSpace(params.AnsibleConfig) != "" {
+			if err := ValidateRepositoryRelativePath(params.AnsibleConfig, "template ansible config file"); err != nil {
+				return err
+			}
 		}
 	}
 

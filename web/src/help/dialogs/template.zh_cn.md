@@ -85,6 +85,18 @@ skip: surveyVarDialog-name, surveyVarDialog-title, surveyVarDialog-description, 
 `ansible.cfg` 位于子目录中时使用它，因为 Ansible 从当前目录读取该文件。剧本路径仍然相对于仓库的根目录。该路径不能是绝对路径，
 也不能指向仓库之外。
 
+## 自定义 Ansible 配置文件 {#templateForm-ansibleConfigToggle}
+
+在 Ansible 模板中显示。
+
+从仓库中选择一个 `ansible.cfg`，并通过 `ANSIBLE_CONFIG` 为该模板的每个任务加载它，而不是让 Ansible 自行发现配置。当同一仓库的两个模板需要不同的 Ansible 设置时使用。取消勾选可将配置发现交还给 Ansible。
+
+## Ansible 配置文件 {#templateForm-ansibleConfig}
+
+勾选**自定义 Ansible 配置文件**后显示。必填。
+
+配置文件使用从仓库根目录开始的路径，例如 `environments/production/ansible.cfg`。路径必须保持在仓库内：绝对路径、通向外部的 `..` 以及指向仓库外部的符号链接都会被拒绝，并且该文件必须存在于检出中。当该字段为空时，Ansible 保留其正常的发现方式（playbook 旁边的 `ansible.cfg`、环境的 `ANSIBLE_CONFIG`、`~/.ansible.cfg`）。
+
 ## 库存 {#templateForm-inventoryId}
 
 对于 Ansible、Terraform、OpenTofu 和 Terragrunt 模板显示。

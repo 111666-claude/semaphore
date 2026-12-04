@@ -83,6 +83,18 @@ skip: surveyVarDialog-name, surveyVarDialog-title, surveyVarDialog-description, 
 `ansible.cfg` 位於子目錄中時請使用它，因為 Ansible 會從目前目錄讀取該檔案。Playbook 路徑仍然相對於儲存庫的根目錄。
 此路徑不能是絕對路徑，也不能通往儲存庫之外。
 
+## 自訂 Ansible 設定檔 {#templateForm-ansibleConfigToggle}
+
+在 Ansible 範本中顯示。
+
+從儲存庫中選擇一個 `ansible.cfg`，並透過 `ANSIBLE_CONFIG` 為該範本的每個工作載入它，而不是讓 Ansible 自行探索設定。當同一儲存庫的兩個範本需要不同的 Ansible 設定時使用。取消勾選可將設定探索交還給 Ansible。
+
+## Ansible 設定檔 {#templateForm-ansibleConfig}
+
+勾選**自訂 Ansible 設定檔**後顯示。必填。
+
+設定檔使用從儲存庫根目錄開始的路徑，例如 `environments/production/ansible.cfg`。路徑必須保持在儲存庫內：絕對路徑、通向外部的 `..` 以及指向儲存庫外部的符號連結都會被拒絕，而且該檔案必須存在於檢出中。當此欄位為空時，Ansible 會保留其正常的探索方式（playbook 旁邊的 `ansible.cfg`、環境的 `ANSIBLE_CONFIG`、`~/.ansible.cfg`）。
+
 ## 清單 {#templateForm-inventoryId}
 
 在 Ansible、Terraform、OpenTofu 和 Terragrunt 範本中顯示。

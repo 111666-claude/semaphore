@@ -291,6 +291,9 @@ export const ANSIBLE_FIELDS = {
   hide_diff: {
     label: 'diff',
   },
+  ansible_config: {
+    label: 'ansibleConfig',
+  },
 };
 
 export const TERRAFORM_FIELDS = {

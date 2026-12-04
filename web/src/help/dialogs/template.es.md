@@ -109,6 +109,18 @@ raíz del repositorio, por ejemplo `ansible`. Úselo cuando el `ansible.cfg` del
 subdirectorio, ya que Ansible lee el archivo del directorio actual. La ruta del playbook sigue
 siendo relativa a la raíz del repositorio. La ruta no puede ser absoluta ni salir del repositorio.
 
+## Archivo de configuración personalizado de Ansible {#templateForm-ansibleConfigToggle}
+
+Se muestra en las plantillas de Ansible.
+
+Elige un archivo `ansible.cfg` del repositorio y lo carga para cada tarea de la plantilla mediante `ANSIBLE_CONFIG`, en lugar de dejar que Ansible descubra la configuración por su cuenta. Úsalo cuando dos plantillas de un mismo repositorio necesiten ajustes distintos de Ansible. Desmárcalo para devolver el descubrimiento a Ansible.
+
+## Archivo de configuración de Ansible {#templateForm-ansibleConfig}
+
+Se muestra cuando **Archivo de configuración personalizado de Ansible** está marcado. Obligatorio.
+
+El archivo de configuración como ruta desde la raíz del repositorio, por ejemplo `environments/production/ansible.cfg`. La ruta debe permanecer dentro del repositorio: se rechazan las rutas absolutas, los `..` que salen al exterior y los enlaces simbólicos que apuntan fuera del repositorio, y el archivo debe existir en el checkout. Cuando el campo está vacío, Ansible mantiene su descubrimiento normal (`ansible.cfg` junto al playbook, `ANSIBLE_CONFIG` del entorno, `~/.ansible.cfg`).
+
 ## Inventario {#templateForm-inventoryId}
 
 Se muestra para las plantillas de Ansible, Terraform, OpenTofu y Terragrunt.

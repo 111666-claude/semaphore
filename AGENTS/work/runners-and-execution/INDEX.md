@@ -21,3 +21,4 @@ code, the decisions and their reasons, and what is still open.
 | Working on host config mappings, the generated `ssh_config`, `GIT_CONFIG_PARAMETERS` rewrites or the SSH agent | `host-config-credentials.md` |
 | Picking up the one-agent-per-task refactor, or host config for Docker/K8s executors | `host-config-credentials.md` |
 | Returning to PR #4251 or the local `sem-272-host-config-page-refactor` branch | `host-config-credentials.md` |
+| Changing the per-template `ansible.cfg` selection (`ANSIBLE_CONFIG`), its lexical/symlink containment checks, or extending it to the Pro container executors | `ansible-config-selection.md` |

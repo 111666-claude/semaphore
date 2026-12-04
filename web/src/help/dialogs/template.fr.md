@@ -109,6 +109,18 @@ projet se trouve dans un sous-répertoire, car Ansible lit ce fichier dans le r�
 chemin du playbook reste relatif à la racine du dépôt. Le chemin ne peut pas être absolu ni sortir
 du dépôt.
 
+## Fichier de configuration Ansible personnalisé {#templateForm-ansibleConfigToggle}
+
+Affiché pour les modèles Ansible.
+
+Choisit un fichier `ansible.cfg` du dépôt et le charge pour chaque tâche du modèle via `ANSIBLE_CONFIG`, au lieu de laisser Ansible découvrir la configuration lui-même. À utiliser quand deux modèles d'un même dépôt nécessitent des paramètres Ansible différents. Décochez pour rendre la découverte à Ansible.
+
+## Fichier de configuration Ansible {#templateForm-ansibleConfig}
+
+Affiché quand **Fichier de configuration Ansible personnalisé** est coché. Obligatoire.
+
+Le fichier de configuration sous forme de chemin depuis la racine du dépôt, par exemple `environments/production/ansible.cfg`. Le chemin doit rester dans le dépôt : les chemins absolus, les `..` menant à l'extérieur et les liens symboliques pointant hors du dépôt sont rejetés, et le fichier doit exister dans le checkout. Quand le champ est vide, Ansible conserve sa découverte normale (`ansible.cfg` à côté du playbook, `ANSIBLE_CONFIG` de l'environnement, `~/.ansible.cfg`).
+
 ## Inventaire {#templateForm-inventoryId}
 
 Affiché pour les modèles Ansible, Terraform, OpenTofu et Terragrunt.

@@ -112,6 +112,18 @@ Stammverzeichnis des Repositorys, zum Beispiel `ansible`. Verwenden Sie es, wenn
 aktuellen Verzeichnis liest. Der Playbook-Pfad bleibt relativ zum Stammverzeichnis des
 Repositorys. Der Pfad darf nicht absolut sein und nicht aus dem Repository herausführen.
 
+## Eigene Ansible-Konfigurationsdatei {#templateForm-ansibleConfigToggle}
+
+Wird bei Ansible-Vorlagen angezeigt.
+
+Wählt eine `ansible.cfg` aus dem Repository aus und lädt sie über `ANSIBLE_CONFIG` für jeden Task der Vorlage, statt Ansible die Konfiguration selbst finden zu lassen. Verwenden Sie dies, wenn zwei Vorlagen eines Repositorys unterschiedliche Ansible-Einstellungen benötigen. Deaktivieren Sie die Option, um die Suche wieder Ansible zu überlassen.
+
+## Ansible-Konfigurationsdatei {#templateForm-ansibleConfig}
+
+Wird angezeigt, wenn **Eigene Ansible-Konfigurationsdatei** angehakt ist. Erforderlich.
+
+Die Konfigurationsdatei als Pfad vom Stamm des Repositorys, beispielsweise `environments/production/ansible.cfg`. Der Pfad muss innerhalb des Repositorys bleiben: absolute Pfade, nach außen führende `..` und symbolische Links, die aus dem Repository zeigen, werden abgelehnt, und die Datei muss im Checkout existieren. Bleibt das Feld leer, behält Ansible seine normale Suche bei (`ansible.cfg` neben dem Playbook, `ANSIBLE_CONFIG` der Umgebung, `~/.ansible.cfg`).
+
 ## Inventory {#templateForm-inventoryId}
 
 Wird bei Ansible-, Terraform-, OpenTofu- und Terragrunt-Vorlagen angezeigt.
