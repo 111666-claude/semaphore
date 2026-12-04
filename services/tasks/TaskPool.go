@@ -1383,6 +1383,7 @@ func (p *TaskPool) AddTaskFrom(
 			RepoLock:         p.repoLock,
 			HostConfigs:      taskRunner.HostConfigs,
 			OutputsCollector: p.outputsCollector,
+			WorkflowInputs:   taskRunner.workflowInputs,
 		}
 	}
 

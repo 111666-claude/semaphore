@@ -81,6 +81,44 @@ func TestNewExecutor_DispatchesToProvider(t *testing.T) {
 		"survey secrets delivered in the job payload must reach the executor")
 }
 
+func TestNewExecutor_AppliesWorkflowInputs(t *testing.T) {
+	provider, err := newExecutorProvider(&util.ExecutorConfig{Type: util.ExecutorTypeLocal}, nil)
+	require.NoError(t, err)
+
+	jobData := JobData{
+		Task:           db.Task{ID: 43},
+		Template:       db.Template{ID: 7, App: db.AppAnsible},
+		Inventory:      db.Inventory{ID: 3},
+		Repository:     db.Repository{ID: 5},
+		WorkflowInputs: map[string]any{"build_version": "1.4.2"},
+	}
+
+	exec, err := newExecutor(jobData, nil, provider)
+	require.NoError(t, err)
+
+	local, ok := exec.(*tasks.LocalExecutor)
+	require.True(t, ok)
+	assert.Equal(t, map[string]any{"build_version": "1.4.2"}, local.WorkflowInputs,
+		"the runner applies the inputs the server resolved; it never resolves them itself")
+}
+
+func TestNewExecutor_NoWorkflowInputsStaysEmpty(t *testing.T) {
+	provider, err := newExecutorProvider(&util.ExecutorConfig{Type: util.ExecutorTypeLocal}, nil)
+	require.NoError(t, err)
+
+	exec, err := newExecutor(JobData{
+		Task:       db.Task{ID: 44},
+		Template:   db.Template{ID: 7, App: db.AppAnsible},
+		Inventory:  db.Inventory{ID: 3},
+		Repository: db.Repository{ID: 5},
+	}, nil, provider)
+	require.NoError(t, err)
+
+	local, ok := exec.(*tasks.LocalExecutor)
+	require.True(t, ok)
+	assert.Empty(t, local.WorkflowInputs, "a standalone job keeps the old behaviour")
+}
+
 func TestNewExecutor_RejectsNilProvider(t *testing.T) {
 	// JobPool may end up with a nil provider when the runner config is malformed at
 	// startup. Dispatch must refuse cleanly with a useful message instead of

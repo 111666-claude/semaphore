@@ -18,6 +18,42 @@ resolves the inputs of the next task before it is enqueued. The seeded stand for
 `AGENTS/tools/wf-stand/README.md` (`seed-outputs.sh`, `runner.sh`). Work is tracked in
 workbench `TASK@1845d9d4d7`; the practices behind the contract are in `RESEARCH@a97b871b1d`.
 
+## OSS automatic extra-vars passthrough (2026-12-05)
+
+The edge-mapping feature above lives in `pro_impl`, which this checkout does
+not contain. On top of the existing open/pro seams, the open module now also
+passes successful upstream outputs to a downstream task **automatically, as
+extra vars**, without any edge configuration:
+
+- `services/tasks/workflow_inputs.go` `ResolveWorkflowInputs` collects the
+  `values` of every successful task of the **same** `workflow_run_id`
+  (`TaskPool.workflowRepo.GetWorkflowRunTasks`; the OSS factory still injects
+  the no-op store, so standalone builds keep the old behaviour — a Pro build
+  with its real store enables it). Failed, stopped, waiting or running tasks,
+  the current task itself, and tasks of another run or another re-run never
+  contribute. Fan-in precedence is deterministic: tasks are visited by
+  ascending task id (creation order), so on a duplicate output name the
+  **task created latest (highest id) wins**; losers are recorded, not guessed
+  from completion timing. Per-value 32 KB and per-task 256 KB limits; null and
+  unreadable values are skipped with notes, an over-total document fails the
+  resolution.
+- `TaskRunner.resolveWorkflowInputs` runs once in `populateDetails` (HA-safe:
+  every node reads the same DB rows) and stores the merge on the runner;
+  `LocalExecutor.getEnvironmentExtraVars` applies it on top of variable groups
+  but below survey secrets, so an output can never clobber a declared secret,
+  and `target: env` survey vars still drop out. The values go through the
+  existing `!unsafe` extra-vars YAML file (Ansible), shell `k=v` args and
+  Terraform `-var` — no new delivery path, no Jinja evaluation.
+- Remote runners receive the already-resolved map in
+  `JobData.workflow_inputs` and apply it through the optional
+  `WorkflowInputsReceiver` interface; the runner never resolves inputs itself
+  (it has no database). An executor without that interface (container
+  executors) leaves the payload unused.
+- Ordinary log lines name output keys and source task ids only, never values;
+  an optional top-level `sensitive: []` array in the stored document only adds
+  a `[sensitive]` label (no OSS producer writes it today).
+- E2E cases: `tests/e2e/workflow-inputs.md` (draft — not yet run on a stand).
+
 ## Contract
 
 This section is the source of truth for the implementation stages; where a stage body in the

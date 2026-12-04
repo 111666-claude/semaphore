@@ -220,6 +220,7 @@ func (c *RunnerController) prepareRemoteJob(tsk *tasks.TaskRunner, runner *db.Ru
 		Repository:          tsk.Repository,
 		Environment:         tsk.Environment,
 		HostConfigs:         tsk.HostConfigs,
+		WorkflowInputs:      tsk.WorkflowInputs(),
 	}
 
 	// Always overwrite: the dispatched Secret must be exactly the

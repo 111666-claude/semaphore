@@ -21,6 +21,14 @@ type JobData struct {
 	JWT                 string          `json:"jwt,omitempty"`
 	HostConfigs         []db.HostConfig `json:"host_configs,omitempty"`
 
+	// WorkflowInputs are the outputs of the successful upstream tasks of the
+	// workflow run this job belongs to, merged on the server with a
+	// deterministic precedence and applied as extra vars. The runner never
+	// resolves them itself: it has no database and must not trust its own view
+	// of which tasks succeeded. Empty and omitted on the wire for standalone
+	// tasks, so an old runner ignores the field and behaves as before.
+	WorkflowInputs map[string]any `json:"workflow_inputs,omitempty"`
+
 	// AccessKeys are the decrypted keys that belong to this job alone, by key
 	// ID: the tokens of its MCP servers (McpServer.TokenKeyID). A token is a
 	// snapshot taken together with the server's URL, and two jobs of one

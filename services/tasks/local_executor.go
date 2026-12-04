@@ -69,6 +69,15 @@ type LocalExecutor struct {
 	// succeeded and produced outputs.
 	outputs *string
 
+	// WorkflowInputs are the outputs of the successful upstream tasks of the
+	// workflow run this task belongs to, already merged with a deterministic
+	// precedence. They are applied as extra vars on top of the template's
+	// variable groups and survey answers. Empty for standalone tasks, for
+	// tasks of a run without successful upstream outputs, and in the
+	// open-source build without a workflow store. They are data, never code:
+	// they travel through the !unsafe extra-vars file, never the command line.
+	WorkflowInputs map[string]any
+
 	hostsCapture *hostsCapture
 	// hosts is the host stats document of an Ansible task, set by Run.
 	hosts *string
@@ -96,6 +105,20 @@ type LocalExecutor struct {
 	preparedPromptValues agentprompt.Values
 	preparedTplParams    any
 	prepared             bool
+}
+
+// WorkflowInputsReceiver is implemented by executors that can apply the
+// workflow inputs the server resolved and shipped in JobData. A remote runner
+// has no database, so it never resolves them itself; an executor that cannot
+// take extra vars (a container executor rendering one fixed script) simply
+// does not implement the interface, and the runner leaves the payload unused.
+type WorkflowInputsReceiver interface {
+	SetWorkflowInputs(values map[string]any)
+}
+
+// SetWorkflowInputs implements WorkflowInputsReceiver.
+func (t *LocalExecutor) SetWorkflowInputs(values map[string]any) {
+	t.WorkflowInputs = values
 }
 
 func (t *LocalExecutor) IsKilled() bool {
@@ -194,6 +217,17 @@ func (t *LocalExecutor) getEnvironmentExtraVars(username string, incomingVersion
 		if err != nil {
 			return
 		}
+	}
+
+	// Outputs of the successful upstream tasks of the same workflow run are
+	// applied as extra vars on top of the node's static variable groups and
+	// survey answers. They are data, never code: the Ansible delivery is the
+	// !unsafe YAML file, so a value carrying a Jinja2 expression is never
+	// evaluated. Survey secrets (merged below) still win over an output of the
+	// same name, so an upstream task can never clobber a credential the
+	// template declared.
+	for name, value := range t.WorkflowInputs {
+		extraVars[name] = value
 	}
 
 	// Merge Survey Secret variables. They arrive via the Secret field (kept

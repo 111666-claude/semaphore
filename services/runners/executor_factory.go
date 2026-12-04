@@ -63,7 +63,7 @@ func newExecutor(
 
 	hydrateJobAccessKeys(&jobData, accessKeys)
 
-	return provider.NewExecutor(
+	executor, err := provider.NewExecutor(
 		jobData.Task,
 		jobData.Template,
 		jobData.Inventory,
@@ -72,6 +72,19 @@ func newExecutor(
 		jobData.JWT,
 		jobData.HostConfigs,
 	)
+	if err != nil {
+		return nil, err
+	}
+
+	// The server resolved the workflow inputs from its database before the
+	// dispatch; the runner only applies what it received. The optional
+	// interface keeps container executors that cannot take extra vars
+	// untouched.
+	if receiver, ok := executor.(tasks.WorkflowInputsReceiver); ok && len(jobData.WorkflowInputs) > 0 {
+		receiver.SetWorkflowInputs(jobData.WorkflowInputs)
+	}
+
+	return executor, nil
 }
 
 // hydrateJobAccessKeys decrypts/wires the access keys the server sent us into the

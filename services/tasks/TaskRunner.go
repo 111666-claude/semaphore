@@ -85,6 +85,13 @@ type TaskRunner struct {
 	// reconciler uses it to tell a task it is actively dispatching from a stale
 	// "starting" task whose dispatch goroutine died with a previous process.
 	dispatching atomic.Bool
+
+	// workflowInputs are the outputs of the successful upstream tasks of the
+	// workflow run this task belongs to, merged with a deterministic precedence
+	// (see ResolveWorkflowInputs). Empty for standalone tasks. Resolved once in
+	// populateDetails from the database, so the rule holds on any HA node and
+	// on a remote runner's server-side snapshot.
+	workflowInputs map[string]any
 }
 
 // isDispatching reports whether this process has a live goroutine
@@ -629,6 +636,52 @@ func (t *TaskRunner) populateWorkflowDetails() error {
 	return nil
 }
 
+// resolveWorkflowInputs collects the outputs of every successful upstream task
+// of the run this task belongs to and stores the deterministically merged
+// result on the runner, so the local executor applies them as extra vars. The
+// database is the only source: on any HA node the run's tasks and their
+// artifacts are read fresh, and the run id scopes the query — a failed or
+// unfinished task contributes nothing, and no value of another run (including
+// a re-run of the same workflow) can enter the merge. Standalone tasks and the
+// open-source build without a workflow store keep the old behaviour.
+func (t *TaskRunner) resolveWorkflowInputs() error {
+	if t.Task.WorkflowRunID == nil || t.pool.workflowRepo == nil {
+		return nil
+	}
+
+	runTasks, err := t.pool.workflowRepo.GetWorkflowRunTasks(t.Task.ProjectID, *t.Task.WorkflowRunID, db.RetrieveQueryParams{})
+	if err != nil {
+		return err
+	}
+
+	resolution, notes, err := ResolveWorkflowInputs(runTasks, t.Task.ID)
+	if err != nil {
+		t.Log("Workflow inputs were not applied: " + err.Error())
+		return err
+	}
+
+	for _, line := range notes {
+		t.Log(line)
+	}
+	for _, line := range WorkflowInputLogLines(resolution) {
+		t.Log(line)
+	}
+
+	if len(resolution.Values) > 0 {
+		t.workflowInputs = resolution.Values
+	}
+
+	return nil
+}
+
+// WorkflowInputs returns the resolved upstream outputs applied to this task
+// as extra vars. Empty for standalone tasks and runs without successful
+// upstream outputs. Used to hand the resolution to a remote runner, which has
+// no database and must not resolve inputs itself.
+func (t *TaskRunner) WorkflowInputs() map[string]any {
+	return t.workflowInputs
+}
+
 // nolint: gocyclo
 func (t *TaskRunner) populateDetails() error {
 	// get template
@@ -640,6 +693,10 @@ func (t *TaskRunner) populateDetails() error {
 	}
 
 	if err = t.populateWorkflowDetails(); err != nil {
+		return err
+	}
+
+	if err = t.resolveWorkflowInputs(); err != nil {
 		return err
 	}
 
