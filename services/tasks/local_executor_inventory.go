@@ -13,7 +13,16 @@ import (
 
 func (t *LocalExecutor) installInventory() (err error) {
 	if t.Inventory.SSHKeyID != nil {
-		t.sshKeyInstallation, err = t.KeyInstaller.Install(t.Inventory.SSHKey, db.AccessKeyRoleAnsibleUser, t.Logger)
+		// The ordered key list of the inventory: the primary key first, then
+		// every additional key. All of them land in one SSH agent, so a host
+		// group trusting a different key is reached by the same task. A
+		// single-key inventory takes the same path with a one-element list
+		// and behaves exactly as before.
+		keys := t.Inventory.SSHKeys
+		if len(keys) == 0 {
+			keys = []db.AccessKey{t.Inventory.SSHKey}
+		}
+		t.sshKeyInstallation, err = t.KeyInstaller.InstallMany(keys, db.AccessKeyRoleAnsibleUser, t.Logger)
 		if err != nil {
 			return
 		}

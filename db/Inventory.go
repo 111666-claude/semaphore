@@ -39,6 +39,17 @@ type Inventory struct {
 	SSHKeyID *int      `db:"ssh_key_id" json:"ssh_key_id" backup:"-"`
 	SSHKey   AccessKey `db:"-" json:"-" backup:"-"`
 
+	// SSHKeyIDs is the full ordered list of SSH credentials of the inventory:
+	// SSHKeyID first, then every additional key in the order the user gave
+	// them. On write a nil list leaves the additional keys untouched and a
+	// non-nil list is authoritative — its first element replaces SSHKeyID.
+	// On read it is always the computed effective list.
+	SSHKeyIDs []int `db:"-" json:"ssh_key_ids,omitempty" backup:"-"`
+	// SSHKeys holds the resolved keys of SSHKeyIDs, SSHKeys[0] being SSHKey.
+	// Never serialized: a remote runner receives the IDs and the decrypted
+	// keys of its own job separately.
+	SSHKeys []AccessKey `db:"-" json:"-" backup:"-"`
+
 	BecomeKeyID *int      `db:"become_key_id" json:"become_key_id" backup:"-"`
 	BecomeKey   AccessKey `db:"-" json:"-" backup:"-"`
 

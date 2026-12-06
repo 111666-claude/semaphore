@@ -15,7 +15,42 @@ func (d *SqlDb) GetAccessKey(projectID int, accessKeyID int) (key db.AccessKey, 
 }
 
 func (d *SqlDb) GetAccessKeyRefs(projectID int, keyID int) (db.ObjectReferrers, error) {
-	return d.getObjectRefs(projectID, db.AccessKeyProps, keyID)
+	refs, err := d.getObjectRefs(projectID, db.AccessKeyProps, keyID)
+	if err != nil {
+		return refs, err
+	}
+
+	// An inventory also refers to a key through project__inventory_ssh_key,
+	// which the column scan of getObjectRefs can not see.
+	extra, err := d.GetInventoriesWithSSHKey(projectID, keyID)
+	if err != nil {
+		return refs, err
+	}
+
+	seen := make(map[int]struct{}, len(refs.Inventories))
+	for _, inv := range refs.Inventories {
+		seen[inv.ID] = struct{}{}
+	}
+	for _, inv := range extra {
+		if _, ok := seen[inv.ID]; ok {
+			continue
+		}
+		refs.Inventories = append(refs.Inventories, inv)
+	}
+
+	return refs, nil
+}
+
+// GetInventoriesWithSSHKey returns the inventories that use the key as an
+// additional SSH key.
+func (d *SqlDb) GetInventoriesWithSSHKey(projectID int, keyID int) (refs []db.ObjectReferrer, err error) {
+	refs = make([]db.ObjectReferrer, 0)
+	_, err = d.selectAll(&refs,
+		"select i.id, i.name from project__inventory i "+
+			"join project__inventory_ssh_key sk on sk.inventory_id = i.id "+
+			"where i.project_id=? and sk.access_key_id=? order by i.name",
+		projectID, keyID)
+	return
 }
 
 func (d *SqlDb) GetAccessKeys(projectID int, options db.GetAccessKeyOptions, params db.RetrieveQueryParams) (keys []db.AccessKey, err error) {

@@ -19,5 +19,6 @@ code, the decisions and their reasons, and what is still open.
 | Git corruption or races between parallel tasks of one template; touching `KeyLock` or `updateAndCheckoutRepository` | `repo-git-lock.md` |
 | Adding a new git operation to task prepare that must be serialized per directory | `repo-git-lock.md` |
 | Working on host config mappings, the generated `ssh_config`, `GIT_CONFIG_PARAMETERS` rewrites or the SSH agent | `host-config-credentials.md` |
+| An inventory must reach hosts that trust different SSH keys; touching the inventory key list, the task SSH agent or key passing to remote runners | `inventory-multi-key.md` |
 | Picking up the one-agent-per-task refactor, or host config for Docker/K8s executors | `host-config-credentials.md` |
 | Returning to PR #4251 or the local `sem-272-host-config-page-refactor` branch | `host-config-credentials.md` |

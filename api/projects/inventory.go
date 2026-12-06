@@ -138,8 +138,8 @@ func validateMcpInventoryFields(inventory db.Inventory) error {
 	if inventory.Inventory != "" {
 		return common_errors.NewValidationError("mcp inventory must not have the inventory field, use mcp_servers")
 	}
-	if inventory.SSHKeyID != nil || inventory.BecomeKeyID != nil {
-		return common_errors.NewValidationError("mcp inventory must not have ssh_key_id or become_key_id")
+	if inventory.SSHKeyID != nil || inventory.BecomeKeyID != nil || inventory.SSHKeyIDs != nil {
+		return common_errors.NewValidationError("mcp inventory must not have ssh_key_id, ssh_key_ids or become_key_id")
 	}
 	if inventory.RepositoryID != nil {
 		return common_errors.NewValidationError("mcp inventory must not have repository_id")
@@ -278,6 +278,9 @@ func (c *InventoryController) AddInventory(w http.ResponseWriter, r *http.Reques
 
 	var newInventory db.Inventory
 	meta := audit.InventoryMetadata{Type: string(inventory.Type)}
+	if inventory.SSHKeyIDs != nil {
+		meta.SSHKeyIDs = inventory.SSHKeyIDs
+	}
 
 	if inventory.Type == db.InventoryMcp {
 		var changes []db.McpServerChange
@@ -418,6 +421,9 @@ func (c *InventoryController) UpdateInventory(w http.ResponseWriter, r *http.Req
 	}
 
 	meta := audit.InventoryMetadata{Type: string(inventory.Type)}
+	if inventory.SSHKeyIDs != nil {
+		meta.SSHKeyIDs = inventory.SSHKeyIDs
+	}
 
 	if inventory.Type == db.InventoryMcp && req.McpServers != nil {
 		changes, mcpMeta, err := c.mcpServerChanges(inventory.ProjectID, req.McpServers)

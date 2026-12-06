@@ -1524,7 +1524,10 @@ func (t *LocalExecutor) installVaultKeyFiles() (err error) {
 }
 
 func (t *LocalExecutor) getSSHAgentEnv() string {
-	if t.Inventory.SSHKey.Type == db.AccessKeySSH && t.Inventory.SSHKeyID != nil && t.sshKeyInstallation.SSHAgent != nil {
+	// The agent exists whenever the inventory has at least one SSH key,
+	// including the case of a login/password primary key with additional
+	// SSH keys.
+	if t.Inventory.SSHKeyID != nil && t.sshKeyInstallation.SSHAgent != nil {
 		return fmt.Sprintf("SSH_AUTH_SOCK=%s", t.sshKeyInstallation.SSHAgent.SocketFile)
 	}
 	return ""

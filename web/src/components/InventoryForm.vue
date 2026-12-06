@@ -72,6 +72,24 @@
     ></v-autocomplete>
 
     <v-autocomplete
+      v-model="extraKeyIds"
+      :label="$t('additionalSshKeys')"
+      :items="additionalSshKeys"
+      item-value="id"
+      item-title="name"
+      :disabled="formSaving"
+      variant="outlined"
+      density="compact"
+      multiple
+      chips
+      closable-chips
+      clearable
+      :hint="$t('additionalSshKeysHint')"
+      persistent-hint
+      data-testid="inventoryForm-sshKeyIds"
+    ></v-autocomplete>
+
+    <v-autocomplete
       v-model="item.become_key_id"
       :label="$t('sudoCredentialsOptional')"
       clearable
@@ -259,6 +277,9 @@ export default {
       keys: null,
       repositories: null,
       runnerTags: null,
+      // IDs of the additional SSH keys, in the order they are offered to a
+      // host. The primary credential (item.ssh_key_id) always comes first.
+      extraKeyIds: [],
     };
   },
 
@@ -289,6 +310,14 @@ export default {
       }
       return this.keys.filter((key) => key.type === 'login_password');
     },
+    // Only SSH keys can join the agent of a task; the primary credential is
+    // offered first and is not listed again here.
+    additionalSshKeys() {
+      if (this.keys == null) {
+        return null;
+      }
+      return this.keys.filter((key) => key.type === 'ssh' && key.id !== this.item.ssh_key_id);
+    },
     isLoaded() {
       return this.item != null && this.keys != null;
     },
@@ -306,13 +335,33 @@ export default {
     ]);
   },
 
+  watch: {
+    // A key picked as the primary credential leaves the additional list:
+    // the server rejects a key listed twice.
+    'item.ssh_key_id'(keyId) {
+      this.extraKeyIds = this.extraKeyIds.filter((id) => id !== keyId);
+    },
+  },
+
   methods: {
+    afterLoadData() {
+      // The server returns the effective list with the primary key first;
+      // the form edits only the keys after it.
+      this.extraKeyIds = (this.item.ssh_key_ids || [])
+        .filter((id) => id !== this.item.ssh_key_id);
+    },
+
     beforeSave() {
       // The repository selector is only shown for "file" inventories; a value
       // left over from a previous type must not be submitted.
       if (this.item.type !== 'file') {
         this.item.repository_id = null;
       }
+
+      // The submitted list is authoritative: primary credential first, then
+      // the additional keys in the order the user picked them.
+      this.item.ssh_key_ids = [this.item.ssh_key_id, ...this.extraKeyIds]
+        .filter((id) => id != null);
     },
 
     getItemsUrl() {

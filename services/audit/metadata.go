@@ -250,6 +250,9 @@ type InventoryMetadata struct {
 	AddedVariables   []string `json:"added_variables,omitempty"`
 	RemovedVariables []string `json:"removed_variables,omitempty"`
 	ChangedVariables []string `json:"changed_variables,omitempty"`
+	// SSHKeyIDs is the ordered credential list of the inventory when a save
+	// changed it. IDs only — never key material.
+	SSHKeyIDs []int `json:"ssh_key_ids,omitempty"`
 }
 
 type EnvironmentMetadata struct {

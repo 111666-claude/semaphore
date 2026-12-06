@@ -133,6 +133,53 @@ func TestHydrateJobAccessKeys_WiresKeysIntoJobData(t *testing.T) {
 	assert.Equal(t, inventoryRepoSSHKeyID, jobData.Inventory.Repository.SSHKey.ID, "inventory repo SSH key wired")
 }
 
+// The additional SSH keys of an inventory travel as an ordered ID list; the
+// runner resolves them against the decrypted keys of its own response and
+// the order survives.
+func TestHydrateJobAccessKeys_InventorySSHKeysInOrder(t *testing.T) {
+	primaryID := 11
+	jobData := JobData{
+		Inventory: db.Inventory{
+			SSHKeyID:  &primaryID,
+			SSHKeyIDs: []int{primaryID, 12, 13},
+		},
+	}
+
+	accessKeys := map[int]db.AccessKey{
+		primaryID: {ID: primaryID, Type: db.AccessKeySSH, SshKey: db.SshKey{PrivateKey: "k1"}},
+		12:        {ID: 12, Type: db.AccessKeySSH, SshKey: db.SshKey{PrivateKey: "k2"}},
+		13:        {ID: 13, Type: db.AccessKeySSH, SshKey: db.SshKey{PrivateKey: "k3"}},
+	}
+
+	hydrateJobAccessKeys(&jobData, accessKeys)
+
+	require.Len(t, jobData.Inventory.SSHKeys, 3)
+	assert.Equal(t, "k1", jobData.Inventory.SSHKeys[0].SshKey.PrivateKey)
+	assert.Equal(t, "k2", jobData.Inventory.SSHKeys[1].SshKey.PrivateKey)
+	assert.Equal(t, "k3", jobData.Inventory.SSHKeys[2].SshKey.PrivateKey)
+}
+
+// The serialized inventory carries the key IDs but never the key material.
+func TestHydrateJobAccessKeys_InventoryJSONHasNoKeyMaterial(t *testing.T) {
+	primaryID := 11
+	jobData := JobData{
+		Inventory: db.Inventory{
+			SSHKeyID:  &primaryID,
+			SSHKeyIDs: []int{primaryID, 12},
+			SSHKeys: []db.AccessKey{
+				{ID: primaryID, Type: db.AccessKeySSH, SshKey: db.SshKey{PrivateKey: "k1"}},
+				{ID: 12, Type: db.AccessKeySSH, SshKey: db.SshKey{PrivateKey: "k2"}},
+			},
+		},
+	}
+
+	payload, err := json.Marshal(jobData.Inventory)
+	require.NoError(t, err)
+	assert.NotContains(t, string(payload), "k1")
+	assert.NotContains(t, string(payload), "k2")
+	assert.Contains(t, string(payload), `"ssh_key_ids":[11,12]`)
+}
+
 // The runner gets the MCP server tokens back from the job's own access keys:
 // the inventory itself went over the wire without them.
 func TestHydrateJobAccessKeys_McpTokensAfterJSON(t *testing.T) {

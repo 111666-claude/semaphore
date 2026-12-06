@@ -242,6 +242,12 @@ func (e BackupInventory) Verify(backup *BackupFormat) error {
 	if e.BecomeKey != nil && getEntryByName[BackupAccessKey](e.BecomeKey, backup.Keys) == nil {
 		return fmt.Errorf("BecomeKey does not exist in keys[].Name")
 	}
+	for _, name := range e.SSHKeys {
+		keyName := name
+		if getEntryByName[BackupAccessKey](&keyName, backup.Keys) == nil {
+			return fmt.Errorf("SSHKeys entry %q does not exist in keys[].Name", name)
+		}
+	}
 	if len(e.Hosts) > 0 && e.Type != db.InventoryManaged {
 		return fmt.Errorf("inventory %q is not managed but has hosts", e.Name)
 	}
@@ -358,6 +364,23 @@ func (e BackupInventory) Restore(b *BackupDB) error {
 	inv.ProjectID = b.meta.ID
 	inv.SSHKeyID = SSHKeyID
 	inv.BecomeKeyID = BecomeKeyID
+
+	// The additional SSH keys, in their stored order. A name missing from the
+	// backup's keys is skipped, the same way a missing primary key becomes
+	// nil. With none of them the list stays nil and the create behaves as
+	// before the field existed.
+	if len(e.SSHKeys) > 0 {
+		ids := make([]int, 0, len(e.SSHKeys)+1)
+		if SSHKeyID != nil {
+			ids = append(ids, *SSHKeyID)
+		}
+		for _, name := range e.SSHKeys {
+			if k := findEntityByName[db.AccessKey](&name, b.keys); k != nil {
+				ids = append(ids, (*k).ID)
+			}
+		}
+		inv.SSHKeyIDs = ids
+	}
 
 	newInventory, err := b.store.CreateInventory(inv)
 	if err != nil {

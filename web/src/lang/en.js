@@ -125,6 +125,8 @@ export default {
   newInventory: 'New Inventory',
   name: 'Name',
   userCredentials: 'User Credentials',
+  additionalSshKeys: 'Additional SSH Keys (optional)',
+  additionalSshKeysHint: 'Tried after the user credentials, in the order selected, for hosts that trust a different key.',
   sudoCredentialsOptional: 'Sudo Credentials (Optional)',
   type: 'Type',
   pathToInventoryFile: 'Path to Inventory file',

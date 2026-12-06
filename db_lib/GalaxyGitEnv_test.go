@@ -139,6 +139,11 @@ func (f *fakeInstaller) Install(key db.AccessKey, usage db.AccessKeyRole, _ task
 	return ssh.AccessKeyInstallation{}, f.err
 }
 
+func (f *fakeInstaller) InstallMany(keys []db.AccessKey, usage db.AccessKeyRole, _ task_logger.Logger) (ssh.AccessKeyInstallation, error) {
+	f.calls++
+	return ssh.AccessKeyInstallation{}, f.err
+}
+
 // setupGalaxyConfig gives the package-level util.Config a temp dir to resolve
 // repository paths against, and restores it afterwards.
 func setupGalaxyConfig(t *testing.T) {
@@ -385,6 +390,10 @@ func TestAnsibleApp_GalaxyEnv_KeepsBothRewrites(t *testing.T) {
 type agentInstaller struct{ socket string }
 
 func (a *agentInstaller) Install(db.AccessKey, db.AccessKeyRole, task_logger.Logger) (ssh.AccessKeyInstallation, error) {
+	return ssh.AccessKeyInstallation{SSHAgent: &ssh.Agent{SocketFile: a.socket}}, nil
+}
+
+func (a *agentInstaller) InstallMany([]db.AccessKey, db.AccessKeyRole, task_logger.Logger) (ssh.AccessKeyInstallation, error) {
 	return ssh.AccessKeyInstallation{SSHAgent: &ssh.Agent{SocketFile: a.socket}}, nil
 }
 

@@ -1046,6 +1046,18 @@ definitions:
       ssh_key_id:
         type: integer
         minimum: 1
+      ssh_key_ids:
+        type: array
+        description: >
+          The ordered SSH credential list of the inventory. The first element is the primary
+          credential (stored as ssh_key_id); every following ID is an additional SSH key loaded
+          into the SSH agent of the task after the primary key, in the given order. Additional
+          keys must be of type "ssh", belong to the project and appear only once. Omitting the
+          field leaves the additional keys untouched; an empty list clears every key.
+        items:
+          type: integer
+          minimum: 1
+        example: [1, 2]
       become_key_id:
         type: integer
         minimum: 1
@@ -1087,6 +1099,14 @@ definitions:
         type: string
       ssh_key_id:
         type: integer
+      ssh_key_ids:
+        type: array
+        description: >
+          The effective ordered SSH credential list of the inventory: ssh_key_id first, then
+          every additional SSH key in the order they are offered to a host. Returned by GET of
+          one inventory.
+        items:
+          type: integer
       become_key_id:
         type: integer
       repository_id:

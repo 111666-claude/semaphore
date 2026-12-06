@@ -21,6 +21,10 @@ func (nopKeyInstaller) Install(key db.AccessKey, usage db.AccessKeyRole, logger 
 	return ssh.AccessKeyInstallation{}, nil
 }
 
+func (nopKeyInstaller) InstallMany(keys []db.AccessKey, usage db.AccessKeyRole, logger task_logger.Logger) (ssh.AccessKeyInstallation, error) {
+	return ssh.AccessKeyInstallation{}, nil
+}
+
 func gitInit(t *testing.T, dir string) {
 	t.Helper()
 	run := func(args ...string) {

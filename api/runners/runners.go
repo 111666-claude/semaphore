@@ -323,6 +323,27 @@ func (c *RunnerController) collectTaskAccessKeys(tsk *tasks.TaskRunner, runnerID
 		keys[*tsk.Inventory.SSHKeyID] = tsk.Inventory.SSHKey
 	}
 
+	// The additional SSH keys of the inventory, in the inventory's order.
+	// Decrypted at dispatch for the same reason as the mapping credentials:
+	// a queued task must not hold a key that has been rotated since.
+	for i := range tsk.Inventory.SSHKeys {
+		key := &tsk.Inventory.SSHKeys[i]
+		if tsk.Inventory.SSHKeyID != nil && key.ID == *tsk.Inventory.SSHKeyID {
+			continue // the primary key is already decrypted above
+		}
+		if err := c.encryptionService.DeserializeSecret(key); err != nil {
+			log.WithFields(log.Fields{
+				"runner_id":     runnerID,
+				"task_id":       tsk.Task.ID,
+				"inventory_id":  tsk.Inventory.ID,
+				"access_key_id": key.ID,
+				"context":       "runner",
+			}).WithError(err).Error("Failed to decrypt additional inventory key")
+			return err
+		}
+		keys[key.ID] = *key
+	}
+
 	if tsk.Inventory.BecomeKeyID != nil {
 		if err := c.encryptionService.DeserializeSecret(&tsk.Inventory.BecomeKey); err != nil {
 			log.WithFields(log.Fields{

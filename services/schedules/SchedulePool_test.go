@@ -119,6 +119,10 @@ func (m *mockAccessKeyInstaller) Install(key db.AccessKey, usage db.AccessKeyRol
 	return ssh.AccessKeyInstallation{}, nil
 }
 
+func (m *mockAccessKeyInstaller) InstallMany(keys []db.AccessKey, usage db.AccessKeyRole, logger task_logger.Logger) (installation ssh.AccessKeyInstallation, err error) {
+	return ssh.AccessKeyInstallation{}, nil
+}
+
 func setupTestSchedulePool(t *testing.T) (*SchedulePool, db.Store) {
 	store := sql.InitConfigCreateTestStore()
 

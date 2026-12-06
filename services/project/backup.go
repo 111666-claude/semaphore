@@ -197,7 +197,13 @@ func (b *BackupDB) load(projectID int, store db.Store, workflowStore db.Workflow
 	b.inventoryHosts = make(map[int][]db.InventoryHost)
 	b.inventoryGroups = make(map[int][]db.InventoryGroup)
 	b.inventorySources = make(map[int][]db.InventorySource)
+	b.inventorySSHKeys = make(map[int][]int)
 	for _, inv := range b.inventories {
+		b.inventorySSHKeys[inv.ID], err = store.GetInventorySSHKeyIDs(projectID, inv.ID)
+		if err != nil {
+			return
+		}
+
 		if inv.Type != db.InventoryManaged {
 			continue
 		}
@@ -393,6 +399,12 @@ func (b *BackupDB) format() (*BackupFormat, error) {
 		if o.BecomeKeyID != nil {
 			BecomeKey, _ = findNameByID[db.AccessKey](*o.BecomeKeyID, b.keys)
 		}
+		var sshKeys []string
+		for _, keyID := range b.inventorySSHKeys[o.ID] {
+			if name, _ := findNameByID[db.AccessKey](keyID, b.keys); name != nil {
+				sshKeys = append(sshKeys, *name)
+			}
+		}
 		var sources []BackupInventorySource
 		sourceNames := make(map[int]*string)
 		for _, src := range b.inventorySources[o.ID] {
@@ -442,6 +454,7 @@ func (b *BackupDB) format() (*BackupFormat, error) {
 			Inventory: o,
 			SSHKey:    SSHKey,
 			BecomeKey: BecomeKey,
+			SSHKeys:   sshKeys,
 			Sources:   sources,
 			Hosts:     hosts,
 			Groups:    groups,

@@ -87,6 +87,18 @@ func hydrateJobAccessKeys(jobData *JobData, accessKeys map[int]db.AccessKey) {
 	if jobData.Inventory.SSHKeyID != nil {
 		jobData.Inventory.SSHKey = accessKeys[*jobData.Inventory.SSHKeyID]
 	}
+
+	// The ordered key list travels as IDs (Inventory.SSHKeys is never
+	// serialized); the runner resolves each ID against the decrypted keys of
+	// its own response, preserving the inventory's order.
+	if len(jobData.Inventory.SSHKeyIDs) > 0 {
+		keys := make([]db.AccessKey, 0, len(jobData.Inventory.SSHKeyIDs))
+		for _, keyID := range jobData.Inventory.SSHKeyIDs {
+			keys = append(keys, accessKeys[keyID])
+		}
+		jobData.Inventory.SSHKeys = keys
+	}
+
 	if jobData.Inventory.BecomeKeyID != nil {
 		jobData.Inventory.BecomeKey = accessKeys[*jobData.Inventory.BecomeKeyID]
 	}

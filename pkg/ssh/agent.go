@@ -127,25 +127,48 @@ func (a *Agent) Close() error {
 }
 
 func StartSSHAgent(key db.AccessKey, logger task_logger.Logger) (Agent, error) {
+	return startSSHAgentForProject([]db.AccessKey{key}, key.ProjectID, logger)
+}
 
-	socketFilename := fmt.Sprintf("ssh-agent-%d-%s.sock", key.ID, random.String(10))
+// StartSSHAgentForKeys starts one agent holding every SSH key of the list.
+// The keys are added in list order and the keyring answers in the order it
+// was filled, so a server is offered the keys exactly in the order the
+// inventory lists them. Keys of a non-SSH type are skipped: the primary key
+// of an inventory may be a login/password credential, which never touches
+// the agent.
+func StartSSHAgentForKeys(keys []db.AccessKey, projectID *int, logger task_logger.Logger) (Agent, error) {
+	sshKeys := make([]db.AccessKey, 0, len(keys))
+	for _, k := range keys {
+		if k.Type == db.AccessKeySSH {
+			sshKeys = append(sshKeys, k)
+		}
+	}
+	return startSSHAgentForProject(sshKeys, projectID, logger)
+}
+
+func startSSHAgentForProject(keys []db.AccessKey, projectID *int, logger task_logger.Logger) (Agent, error) {
+
+	socketFilename := fmt.Sprintf("ssh-agent-%s.sock", random.String(10))
 
 	var socketFile string
 
-	if key.ProjectID == nil {
+	if projectID == nil {
 		socketFile = path.Join(util.Config.TmpPath, socketFilename)
 	} else {
-		socketFile = path.Join(util.Config.GetProjectTmpDir(*key.ProjectID), socketFilename)
+		socketFile = path.Join(util.Config.GetProjectTmpDir(*projectID), socketFilename)
+	}
+
+	agentKeys := make([]AgentKey, 0, len(keys))
+	for _, k := range keys {
+		agentKeys = append(agentKeys, AgentKey{
+			Key:        []byte(k.SshKey.PrivateKey),
+			Passphrase: []byte(k.SshKey.Passphrase),
+		})
 	}
 
 	sshAgent := Agent{
-		Logger: logger,
-		Keys: []AgentKey{
-			{
-				Key:        []byte(key.SshKey.PrivateKey),
-				Passphrase: []byte(key.SshKey.Passphrase),
-			},
-		},
+		Logger:     logger,
+		Keys:       agentKeys,
 		SocketFile: socketFile,
 	}
 
@@ -276,6 +299,57 @@ func (KeyInstaller) Install(key db.AccessKey, usage db.AccessKeyRole, logger tas
 		default:
 			err = fmt.Errorf("access key type not supported for ansible user")
 		}
+	}
+
+	return
+}
+
+// InstallMany installs the ordered SSH key list of an inventory for the
+// ansible user. The first key is the primary one and behaves exactly as the
+// single key of Install: it provides the login and, for a login/password
+// key, the password. Every key of the list of type ssh is loaded into one
+// shared SSH agent in list order, so a host that trusts any of them can be
+// reached. The logins of the additional keys are not used: the remote user
+// comes from the primary key or the inventory, never from an extra key.
+func (KeyInstaller) InstallMany(keys []db.AccessKey, usage db.AccessKeyRole, logger task_logger.Logger) (installation AccessKeyInstallation, err error) {
+	if usage != db.AccessKeyRoleAnsibleUser {
+		err = fmt.Errorf("multiple access keys are supported only for ansible user")
+		return
+	}
+
+	if len(keys) == 0 {
+		return
+	}
+
+	primary := keys[0]
+
+	switch primary.Type {
+	case db.AccessKeySSH:
+		installation.Login = primary.SshKey.Login
+	case db.AccessKeyLoginPassword:
+		installation.Login = primary.LoginPassword.Login
+		installation.Password = primary.LoginPassword.Password
+	case db.AccessKeyNone:
+	default:
+		err = fmt.Errorf("access key type not supported for ansible user")
+		return
+	}
+
+	hasSSHKey := false
+	for _, k := range keys {
+		if k.Type == db.AccessKeySSH {
+			hasSSHKey = true
+			break
+		}
+	}
+
+	if hasSSHKey {
+		var agent Agent
+		agent, err = StartSSHAgentForKeys(keys, primary.ProjectID, logger)
+		if err != nil {
+			return
+		}
+		installation.SSHAgent = &agent
 	}
 
 	return

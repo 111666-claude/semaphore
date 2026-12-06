@@ -299,11 +299,20 @@ type InventoryManager interface {
 	GetInventory(projectID int, inventoryID int) (Inventory, error)
 	GetInventoryRefs(projectID int, inventoryID int) (ObjectReferrers, error)
 	GetInventories(projectID int, params RetrieveQueryParams, types []InventoryType) ([]Inventory, error)
-	// UpdateInventory leaves the variables as they are
+	// UpdateInventory leaves the variables as they are. A non-nil
+	// Inventory.SSHKeyIDs replaces the additional SSH keys of the inventory in
+	// the same transaction; a nil list leaves them untouched.
 	UpdateInventory(inventory Inventory) error
 	SetInventoryVariables(projectID, inventoryID int, variables string) error
+	// CreateInventory applies the same SSHKeyIDs rule as UpdateInventory.
 	CreateInventory(inventory Inventory) (Inventory, error)
 	DeleteInventory(projectID int, inventoryID int) error
+	// GetInventorySSHKeyIDs returns the additional SSH keys of the inventory
+	// in the user-defined order, the primary ssh_key_id not included.
+	GetInventorySSHKeyIDs(projectID int, inventoryID int) ([]int, error)
+	// GetInventoriesWithSSHKey returns the inventories that use the key as an
+	// additional SSH key.
+	GetInventoriesWithSSHKey(projectID int, keyID int) ([]ObjectReferrer, error)
 }
 
 // McpServerManager handles the MCP servers of InventoryMcp inventories and
@@ -1075,6 +1084,14 @@ func ValidateInventory(store Store, inventory *Inventory) (err error) {
 		return
 	}
 
+	if inventory.SSHKeyIDs != nil {
+		err = ValidateInventorySSHKeys(store, inventory)
+	}
+
+	if err != nil {
+		return
+	}
+
 	if inventory.BecomeKeyID != nil {
 		_, err = store.GetAccessKey(inventory.ProjectID, *inventory.BecomeKeyID)
 	}
@@ -1101,6 +1118,40 @@ func ValidateInventory(store Store, inventory *Inventory) (err error) {
 
 	if inventory.RepositoryID != nil {
 		_, err = store.GetRepository(inventory.ProjectID, *inventory.RepositoryID)
+	}
+
+	return
+}
+
+// ValidateInventorySSHKeys checks the ordered SSH key list of an inventory.
+// The rules are deterministic:
+//   - every key is resolved in the project of the inventory, so a key of
+//     another project is rejected here and not at task run time;
+//   - the first key keeps the legacy freedom of ssh_key_id (ssh, login
+//     password or none); every additional key must be an SSH key, because it
+//     is loaded into the SSH agent of the task;
+//   - a key may appear only once — the agent offer order would be ambiguous
+//     otherwise.
+func ValidateInventorySSHKeys(store Store, inventory *Inventory) (err error) {
+	seen := make(map[int]struct{}, len(inventory.SSHKeyIDs))
+
+	for pos, keyID := range inventory.SSHKeyIDs {
+		var key AccessKey
+		key, err = store.GetAccessKey(inventory.ProjectID, keyID)
+		if err != nil {
+			return
+		}
+
+		if pos > 0 && key.Type != AccessKeySSH {
+			return common_errors.NewValidationError(
+				"additional inventory key " + key.Name + " must be an SSH key")
+		}
+
+		if _, dup := seen[keyID]; dup {
+			return common_errors.NewValidationError(
+				"inventory key " + key.Name + " is listed more than once")
+		}
+		seen[keyID] = struct{}{}
 	}
 
 	return

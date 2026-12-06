@@ -22,6 +22,13 @@ type AccessKeyServiceImpl struct {
 	encryptionService AccessKeyEncryptionService
 	secretStorageRepo db.SecretStorageRepository
 	hostConfigRepo    db.HostConfigManager
+	inventoryKeyRefs  InventorySSHKeyRefs
+}
+
+// InventorySSHKeyRefs reports the inventories that use a key as an additional
+// SSH key. *sql.SqlDb satisfies it; tests may leave it nil.
+type InventorySSHKeyRefs interface {
+	GetInventoriesWithSSHKey(projectID int, keyID int) ([]db.ObjectReferrer, error)
 }
 
 func NewAccessKeyService(
@@ -29,13 +36,18 @@ func NewAccessKeyService(
 	encryptionService AccessKeyEncryptionService,
 	secretStorageRepo db.SecretStorageRepository,
 	hostConfigRepo db.HostConfigManager,
+	inventoryKeyRefs ...InventorySSHKeyRefs,
 ) AccessKeyService {
-	return &AccessKeyServiceImpl{
+	svc := &AccessKeyServiceImpl{
 		accessKeyRepo:     accessKeyRepo,
 		encryptionService: encryptionService,
 		secretStorageRepo: secretStorageRepo,
 		hostConfigRepo:    hostConfigRepo,
 	}
+	if len(inventoryKeyRefs) > 0 {
+		svc.inventoryKeyRefs = inventoryKeyRefs[0]
+	}
+	return svc
 }
 
 // hostConfigsUsing returns the credential mappings of the project which point at
@@ -79,6 +91,22 @@ func (s *AccessKeyServiceImpl) Delete(projectID int, keyID int) (err error) {
 		err = common_errors.NewValidationError(
 			"the credential is used by the mapping for " + used[0].Name)
 		return
+	}
+
+	// An inventory holding the key as an additional SSH key would silently
+	// lose it from the agent of its next task, so the deletion is refused
+	// the same way as for a mapping.
+	if s.inventoryKeyRefs != nil {
+		inventories, invErr := s.inventoryKeyRefs.GetInventoriesWithSSHKey(projectID, keyID)
+		if invErr != nil {
+			err = invErr
+			return
+		}
+		if len(inventories) > 0 {
+			err = common_errors.NewValidationError(
+				"the credential is used as an additional SSH key of inventory " + inventories[0].Name)
+			return
+		}
 	}
 
 	if key.SourceStorageID != nil {

@@ -29,6 +29,10 @@ func (s *KeyInstallerMock) Install(key db.AccessKey, usage db.AccessKeyRole, log
 	return ssh.AccessKeyInstallation{}, nil
 }
 
+func (s *KeyInstallerMock) InstallMany(keys []db.AccessKey, usage db.AccessKeyRole, logger task_logger.Logger) (installation ssh.AccessKeyInstallation, err error) {
+	return ssh.AccessKeyInstallation{}, nil
+}
+
 type InventoryServiceMock struct {
 }
 

@@ -17,6 +17,7 @@ type BackupDB struct {
 	inventoryHosts   map[int][]db.InventoryHost
 	inventoryGroups  map[int][]db.InventoryGroup
 	inventorySources map[int][]db.InventorySource
+	inventorySSHKeys map[int][]int
 	environments     []db.Environment
 	schedules        []db.Schedule
 
@@ -149,11 +150,14 @@ type BackupView struct {
 
 type BackupInventory struct {
 	db.Inventory
-	SSHKey    *string                 `backup:"ssh_key"`
-	BecomeKey *string                 `backup:"become_key"`
-	Sources   []BackupInventorySource `backup:"sources"`
-	Hosts     []BackupInventoryHost   `backup:"hosts"`
-	Groups    []BackupInventoryGroup  `backup:"groups"`
+	SSHKey    *string `backup:"ssh_key"`
+	BecomeKey *string `backup:"become_key"`
+	// SSHKeys are the names of the additional SSH keys of the inventory, in
+	// the order they are offered to a host. The primary key stays in SSHKey.
+	SSHKeys []string                `backup:"ssh_keys"`
+	Sources []BackupInventorySource `backup:"sources"`
+	Hosts   []BackupInventoryHost   `backup:"hosts"`
+	Groups  []BackupInventoryGroup  `backup:"groups"`
 }
 
 // BackupInventorySource leaves the sync state behind, the next sync fills it

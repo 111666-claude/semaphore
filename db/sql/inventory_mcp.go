@@ -157,7 +157,7 @@ func (d *SqlDb) SetMcpServers(projectID int, inventoryID int, changes []db.McpSe
 		return
 	}
 
-	err = d.mcpTx(func(tx *gorp.Transaction) error {
+	err = d.runInTransaction(func(tx *gorp.Transaction) error {
 		if _, e := d.setMcpServers(tx, projectID, inventoryID, changes); e != nil {
 			return e
 		}
@@ -181,7 +181,7 @@ func (d *SqlDb) CreateMcpInventory(inventory db.Inventory, changes []db.McpServe
 
 	inventory.VariableCount = db.CountInventoryVariables(inventory.VariablesText())
 
-	err = d.mcpTx(func(tx *gorp.Transaction) error {
+	err = d.runInTransaction(func(tx *gorp.Transaction) error {
 		query, args, e := inventoryInsert(inventory)
 		if e != nil {
 			return e
@@ -220,7 +220,7 @@ func (d *SqlDb) UpdateMcpInventory(inventory db.Inventory, changes []db.McpServe
 		return
 	}
 
-	err = d.mcpTx(func(tx *gorp.Transaction) error {
+	err = d.runInTransaction(func(tx *gorp.Transaction) error {
 		// The type check keeps an inventory of another type from being turned
 		// into mcp here: its own data would stay behind, unseen.
 		//
@@ -265,8 +265,8 @@ func validateMcpServerChanges(changes []db.McpServerChange) error {
 	return db.ValidateMcpServers(list)
 }
 
-// mcpTx runs fn in a transaction, committing only when fn succeeds.
-func (d *SqlDb) mcpTx(fn func(tx *gorp.Transaction) error) (err error) {
+// runInTransaction runs fn in a transaction, committing only when fn succeeds.
+func (d *SqlDb) runInTransaction(fn func(tx *gorp.Transaction) error) (err error) {
 	tx, err := d.Sql().Begin()
 	if err != nil {
 		return

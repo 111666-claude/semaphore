@@ -68,6 +68,32 @@ func (s *InventoryServiceImpl) fillInventory(inventory *db.Inventory) (err error
 		return
 	}
 
+	// The ordered key list of the inventory, resolved in its project: the
+	// primary key first, then every additional key. The keys stay encrypted
+	// here; they are decrypted when the task's agent is installed, or at
+	// dispatch time for a remote runner.
+	if len(inventory.SSHKeyIDs) > 0 {
+		keys := make([]db.AccessKey, 0, len(inventory.SSHKeyIDs))
+		for i, keyID := range inventory.SSHKeyIDs {
+			if i == 0 && inventory.SSHKeyID != nil && keyID == *inventory.SSHKeyID {
+				keys = append(keys, inventory.SSHKey)
+				continue
+			}
+
+			var key db.AccessKey
+			key, err = s.accessKeyRepo.GetAccessKey(inventory.ProjectID, keyID)
+			if err != nil {
+				return
+			}
+			keys = append(keys, key)
+		}
+		inventory.SSHKeys = keys
+	}
+
+	if err != nil {
+		return
+	}
+
 	if inventory.RepositoryID != nil {
 		var repo db.Repository
 		repo, err = s.repositoryRepo.GetRepository(inventory.ProjectID, *inventory.RepositoryID)
