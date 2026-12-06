@@ -85,6 +85,17 @@ type TaskRunner struct {
 	// reconciler uses it to tell a task it is actively dispatching from a stale
 	// "starting" task whose dispatch goroutine died with a previous process.
 	dispatching atomic.Bool
+
+	// timeoutFired is set once by the max-duration deadline callback. The
+	// callback only requests cancellation; the run goroutine owns the terminal
+	// transition and reads this flag to distinguish a timeout from a user stop.
+	timeoutFired atomic.Bool
+
+	// completed guards the terminal completion side effects (End persistence,
+	// task event, completion audit, pool release, workflow progression) so a
+	// duplicate finishRun — racing timeout callback, runner report or recovery
+	// sweep — settles the task exactly once within this runner instance.
+	completed atomic.Bool
 }
 
 // isDispatching reports whether this process has a live goroutine
@@ -229,6 +240,25 @@ func (t *TaskRunner) run() {
 		t.finishRun(audit.SystemActor(audit.ComponentTaskRunner))
 	}()
 
+	// Enforce the configurable maximum execution time for this run. The deadline
+	// is a cancellation source only: when it fires it marks the timeout and kills
+	// the job (propagating cancellation to the executor and, for local runs, the
+	// child process group). The run goroutine owns the terminal transition and
+	// the single finishRun settlement after Job.Run returns — by then the local
+	// subprocess has been signalled and reaped. Async (remote runner) jobs return
+	// from Run immediately and stop this timer; their own deadline lives in
+	// RemoteJob.scheduleTimeout.
+	stopTimeout := t.armMaxDurationTimeout()
+	defer stopTimeout()
+
+	// Stamp synchronous (local in-process) runs with this instance so a restart
+	// recovery sweep can recognize the row as a lost run of this instance.
+	// Async jobs (remote runners) never carry the stamp: their owner is the
+	// runner and runner_id is the ownership record.
+	if t.job != nil && !t.job.Async() && t.pool != nil {
+		t.Task.ExecutionInstance = t.pool.PoolInstanceID()
+	}
+
 	// Mark task as stopped if user stopped task during preparation (before task run).
 	if t.Task.Status == task_logger.TaskStoppingStatus {
 		t.SetStatus(task_logger.TaskStoppedStatus)
@@ -322,6 +352,13 @@ func (t *TaskRunner) run() {
 
 	err = t.job.Run(username, incomingVersion, t.Alias)
 
+	// The job has returned (for a local run its child processes are reaped by
+	// now). Disarm the deadline before classifying the outcome so a timer that
+	// races the natural completion cannot flip the result; an already-firing
+	// callback is serialized by timeoutFired and its cancellation is observed via
+	// IsKilled below.
+	stopTimeout()
+
 	// Remote jobs only dispatch the task to a runner; their completion is
 	// reported asynchronously via the runner API and finalized there. Hand off
 	// and let the deferred cleanup skip finalization.
@@ -335,7 +372,15 @@ func (t *TaskRunner) run() {
 	// A SIGTERM handler may exit successfully, so cancellation is independent
 	// of whether Run returns a nil or non-nil error.
 	if t.job.IsKilled() {
-		t.SetStatus(task_logger.TaskStoppedStatus)
+		if t.timeoutFired.Load() {
+			// The max-duration deadline cancelled the run. The executor has
+			// propagated cancellation and waited for the process group to exit
+			// before Run returned.
+			t.endReason.Store(audit.EndReasonTimeout)
+			t.SetStatus(task_logger.TaskFailStatus)
+		} else {
+			t.SetStatus(task_logger.TaskStoppedStatus)
+		}
 		return
 	}
 
@@ -448,7 +493,20 @@ func (t *TaskRunner) saveHosts() {
 // finishRun records the end of a task run, persists it, and notifies the pool
 // to release the task's resources (EventTypeFinished -> onTaskStop). It is used
 // by the synchronous local path and by FinalizeRemoteTask for remote tasks.
+//
+// The completed CAS makes settlement exactly once per TaskRunner: a duplicate
+// finishRun from a racing timeout callback, runner report or recovery sweep
+// returns before writing End, the task event, the completion audit or the
+// queue event. Cross-runner/cross-process dedup is additionally provided by
+// the state store's finalize lock and the DB terminal re-check in the callers.
 func (t *TaskRunner) finishRun(actor audit.Actor) {
+	if !t.completed.CompareAndSwap(false, true) {
+		log.WithFields(log.Fields{
+			"task_id": t.Task.ID,
+		}).Warn("Task completion already settled; ignoring duplicate finishRun")
+		return
+	}
+
 	if !t.Task.Status.IsFinished() {
 		log.WithFields(log.Fields{
 			"task_id":     t.Task.ID,

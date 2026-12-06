@@ -30,6 +30,11 @@ only when the task touches that topic. Keep this file under 150 lines.
 - Container executors (pro_impl `services/tasks/{docker,k8s}`): `docker.tls_verify` and `docker.poll_interval_seconds` are
   read but unused, Docker pulls send no registry auth, a K8s Pod stuck `Pending` keeps the task running forever, and
   neither executor sweeps leftovers on restart — documented in `docs/docs/admin-guide/executors/`; update it when fixed.
+- Local task restart recovery + timeout (2026-12-07, uid4): `TaskPool.RecoverLostLocalTasks` runs at `Run()` start,
+  reclaims only unfinished `runner_id IS NULL` rows matching `task.execution_instance` (option-table id standalone,
+  `ha-node:<HANodeID>` in HA; migration `v2.21.11`); `MaxTaskDurationSec` now deadlines local runs via cancel-only
+  `armMaxDurationTimeout` + `TaskRunner.completed` CAS. Details and test map:
+  `AGENTS/work/runners-and-execution/local-run-timeout-and-restart-recovery.md`.
 - `default:` struct tags in `util/config.go` are applied at config load (when the section exists),
   so they — not in-package fallback constants — are the effective documented defaults.
 - Removing a config option that restricted something: refuse it at startup, do not just delete the

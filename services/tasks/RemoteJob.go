@@ -288,10 +288,10 @@ func (t *RemoteJob) Run(username string, incomingVersion *string, alias string) 
 // the HA orphan cleaner applies the same limit as a backstop. Firing on an
 // already-finished task is a no-op.
 func (t *RemoteJob) scheduleTimeout(runner *db.Runner) {
-	if util.Config.MaxTaskDurationSec <= 0 {
+	d := util.Config.TaskMaxDuration()
+	if d <= 0 {
 		return
 	}
-	d := time.Duration(util.Config.MaxTaskDurationSec) * time.Second
 	taskID := t.Task.ID
 	pool := t.taskPool
 	time.AfterFunc(d, func() {

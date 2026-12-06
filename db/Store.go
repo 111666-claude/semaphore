@@ -571,6 +571,10 @@ type TaskManager interface {
 	GetProjectTasks(projectID int, params RetrieveQueryParams) ([]TaskWithTpl, error)
 	GetTask(projectID int, taskID int) (Task, error)
 	GetTaskByID(taskID int) (Task, error)
+	// GetUnfinishedTasks returns every task row whose status is still
+	// non-terminal, across all projects. It backs the startup lost-run recovery
+	// sweep; callers classify rows themselves (local vs remote runner, owner).
+	GetUnfinishedTasks() ([]Task, error)
 	DeleteTaskWithOutputs(projectID int, taskID int) error
 	GetTaskOutputs(projectID int, taskID int, params RetrieveQueryParams) ([]TaskOutput, error)
 	CreateTaskOutput(output TaskOutput) (TaskOutput, error)

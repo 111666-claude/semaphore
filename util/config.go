@@ -783,6 +783,14 @@ type ConfigType struct {
 	// must stay stable once users have signed in through it.
 	OidcProviders map[string]OidcProvider `json:"oidc_providers,omitempty" env:"SEMAPHORE_OIDC_PROVIDERS"`
 
+	// MaxTaskDurationSec is the maximum wall-clock duration of one task run in
+	// seconds. 0 (the default) disables the limit. For a locally executed task
+	// the deadline cancels the run (SIGTERM the process group, then SIGKILL after
+	// the grace period), the child processes are reaped and the task is settled as
+	// failed with end_reason "timeout". For a task dispatched to a remote runner
+	// it bounds the server-side dispatch wait; the runner's own execution is not
+	// killed by this timer. The same value also bounds task survey-secret
+	// lifetime. Env: SEMAPHORE_MAX_TASK_DURATION_SEC.
 	MaxTaskDurationSec  int `json:"max_task_duration_sec,omitempty" env:"SEMAPHORE_MAX_TASK_DURATION_SEC"`
 	MaxTasksPerTemplate int `json:"max_tasks_per_template,omitempty" env:"SEMAPHORE_MAX_TASKS_PER_TEMPLATE"`
 
@@ -989,6 +997,15 @@ func (conf *ConfigType) RunnersReconcileInterval() time.Duration {
 		sec = conf.Runners.ReconcileIntervalSec
 	}
 	return time.Duration(sec) * time.Second
+}
+
+// TaskMaxDuration returns the configured maximum wall-clock duration of a
+// single task run. A non-positive MaxTaskDurationSec disables the deadline.
+func (conf *ConfigType) TaskMaxDuration() time.Duration {
+	if conf == nil || conf.MaxTaskDurationSec <= 0 {
+		return 0
+	}
+	return time.Duration(conf.MaxTaskDurationSec) * time.Second
 }
 
 func NewConfigType() *ConfigType {

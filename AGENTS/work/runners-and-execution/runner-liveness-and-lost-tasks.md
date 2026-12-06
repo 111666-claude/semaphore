@@ -55,6 +55,14 @@ migration `v2.19.2` (`runner.started_at`), `services/tasks/runner_reconciler.go`
 
 ## Open, broken or deferred
 
+- 2026-12-07 (uid4 checkout): the **local in-process** counterpart of the
+  restart-orphan problem is now implemented — `TaskPool.RecoverLostLocalTasks`
+  sweeps unfinished `runner_id IS NULL` rows stamped with the pool instance id
+  (`task.execution_instance`, migration `v2.21.11`) at startup, and
+  `MaxTaskDurationSec` now enforces a deadline on local runs with process-group
+  cancel/reap and exactly-once settlement. See
+  [`local-run-timeout-and-restart-recovery.md`](local-run-timeout-and-restart-recovery.md).
+  The remote-runner decisions and the HA orphan-cleaner gap below are unchanged.
 - ⚠️ 2026-09-27: the HA orphan cleaner was **never changed**. `AGENTS/tasks/2026-06-10-runner-timeout.md`
   reports `reconcileDispatchedTask` + `tryFinalizeLock` in `pro_impl/services/ha/orphan_cleaner.go`
   as done ("review-verified, could not compile"); no commit on any `pro_impl` branch contains

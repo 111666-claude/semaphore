@@ -76,6 +76,15 @@ type Task struct {
 	// Used so runner progress API can authorize updates on any HA node.
 	RunnerID *int `db:"runner_id" json:"-"`
 
+	// ExecutionInstance identifies the Semaphore server instance (standalone: the
+	// stable per-database instance id; HA: the node id) that owns a task executed
+	// by a local in-process executor. Empty for tasks dispatched to remote runners
+	// and for rows created before the column existed. The startup lost-run
+	// recovery sweep only reclaims unfinished local rows stamped with this
+	// instance; rows stamped by another instance or carrying a RunnerID are left
+	// to their owner / the runner reconciler.
+	ExecutionInstance string `db:"execution_instance" json:"-"`
+
 	Created time.Time  `db:"created" json:"created"`
 	Start   *time.Time `db:"start" json:"start,omitempty"`
 	End     *time.Time `db:"end" json:"end,omitempty"`

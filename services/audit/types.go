@@ -143,8 +143,9 @@ const (
 
 // Values of metadata.end_reason of task.execution/complete.
 const (
-	EndReasonTimeout    = "timeout"
-	EndReasonRunnerLost = "runner_lost"
+	EndReasonTimeout           = "timeout"
+	EndReasonRunnerLost        = "runner_lost"
+	EndReasonInstanceRestarted = "instance_restarted"
 )
 
 // Values of metadata.token of runner.lifecycle/register.

@@ -197,25 +197,48 @@ func (d *SqlDb) UpdateTask(task db.Task) error {
 
 	if task.CommitHash != nil {
 		_, err = d.exec(
-			"update task set status=?, start=?, `end`=?, commit_hash=?, commit_message=?, runner_id=? where id=?",
+			"update task set status=?, start=?, `end`=?, commit_hash=?, commit_message=?, runner_id=?, message=?, execution_instance=? where id=?",
 			task.Status,
 			task.Start,
 			task.End,
 			task.CommitHash,
 			task.CommitMessage,
 			task.RunnerID,
+			task.Message,
+			task.ExecutionInstance,
 			task.ID)
 	} else {
 		_, err = d.exec(
-			"update task set status=?, start=?, `end`=?, runner_id=? where id=?",
+			"update task set status=?, start=?, `end`=?, runner_id=?, message=?, execution_instance=? where id=?",
 			task.Status,
 			task.Start,
 			task.End,
 			task.RunnerID,
+			task.Message,
+			task.ExecutionInstance,
 			task.ID)
 	}
 
 	return err
+}
+
+// GetUnfinishedTasks returns all task rows in a non-terminal status across
+// every project, oldest id first. The startup recovery sweep uses it to find
+// local runs orphaned by a server restart; the status list is the shared
+// UnfinishedTaskStatuses set.
+func (d *SqlDb) GetUnfinishedTasks() (tasks []db.Task, err error) {
+	q := squirrel.Select("*").
+		From("task").
+		Where(squirrel.Eq{"status": task_logger.UnfinishedTaskStatuses()}).
+		OrderBy("id asc")
+
+	query, args, err := q.ToSql()
+	if err != nil {
+		return
+	}
+
+	_, err = d.selectAll(&tasks, query, args...)
+	return
 }
 
 func (d *SqlDb) UpdateTaskArtifacts(projectID int, taskID int, artifacts *string) error {

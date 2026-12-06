@@ -101,6 +101,12 @@ type TaskPool struct {
 	// a lock is flagged by go vet (copylocks).
 	stop chan struct{}
 
+	// instanceID is the identity stamped on local task runs this pool executes
+	// and used by the startup lost-run recovery to recognize the previous
+	// process of this same instance. Empty for pools built as struct literals in
+	// tests; PoolInstanceID resolves it lazily (option table / HA node id).
+	instanceID string
+
 	// reconcileDone is closed by runnerTasksReconcileLoop when it exits, so Stop
 	// can block until the loop has actually finished reading shared state (e.g.
 	// util.Config). It is never closed if Run was not started, so Stop must only
@@ -135,6 +141,7 @@ func CreateTaskPool(
 		repoLock:               &KeyLock{},
 		stop:                   make(chan struct{}),
 		reconcileDone:          make(chan struct{}),
+		instanceID:             resolvePoolInstanceID(store),
 	}
 	// attempt to start HA state store (no-op for memory)
 	_ = p.state.Start(p.hydrateTaskRunner)
@@ -313,6 +320,13 @@ func (p *TaskPool) Run() {
 		defer close(p.reconcileDone)
 		p.runnerTasksReconcileLoop()
 	}()
+
+	// Settle local runs left non-terminal by a previous process of this
+	// instance (restart/crash) before this loop claims any new work. The sweep
+	// only reclaims rows stamped with this instance and never touches tasks
+	// dispatched to remote runners. Errors inside the sweep are logged per task
+	// and must not prevent the pool from starting.
+	p.RecoverLostLocalTasks()
 
 	for {
 		select {
@@ -820,7 +834,15 @@ func (p *TaskPool) stopTaskRunner(t *TaskRunner, forceStop bool) {
 	} else {
 		t.SetStatus(task_logger.TaskStoppingStatus)
 	}
-	if prevStatus == task_logger.TaskRunningStatus {
+	// Propagate cancellation to the job whenever an execution goroutine may
+	// own it: "running" is the normal window, and "starting" covers the brief
+	// phase after run() announced the start but before the executor reports
+	// running (secret/JWT setup, executor startup, first Prepare step). A job
+	// may be nil for a bare hydrated stub (API audit tests / HA snapshots), so
+	// guard the call. Job.Kill is idempotent and safe for every implementation:
+	// LocalExecutor closes StopCh and signals/reaps the process group;
+	// RemoteJob only records the request (the runner owns its process).
+	if t.job != nil && (prevStatus == task_logger.TaskRunningStatus || prevStatus == task_logger.TaskStartingStatus) {
 		t.kill()
 	}
 

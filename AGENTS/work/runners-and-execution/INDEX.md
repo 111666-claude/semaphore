@@ -10,6 +10,7 @@ code, the decisions and their reasons, and what is still open.
 | --- | --- |
 | A task hangs in `starting`/`running` after a runner died, restarted or lost its network | `runner-liveness-and-lost-tasks.md` |
 | Changing `runners.offline_timeout_sec` / `task_fail_timeout_sec` / `reconcile_interval_sec` or runner selection in `RemoteJob` | `runner-liveness-and-lost-tasks.md` |
+| A **local** task (in-process `LocalExecutor`) stays `running` after the Semaphore server restarts, or wiring `SEMAPHORE_MAX_TASK_DURATION_SEC` to local runs / the startup local orphan sweep / `task.execution_instance` | `local-run-timeout-and-restart-recovery.md` |
 | Touching the HA orphan cleaner or `OwnedRunningRange` and the claim partition | `runner-liveness-and-lost-tasks.md` |
 | Adding runner-reported metadata (version, os/arch, uptime) or a column to the runners table | `runner-fleet-visibility.md` |
 | Asked why the task page shows (or does not show) which runner ran a task | `runner-fleet-visibility.md` |
