@@ -419,6 +419,18 @@ func (p *SchedulePool) Refresh() {
 			}
 
 			_, err = p.addRunner(runner, schedule.CronFormat)
+		case db.ScheduleTypeMonthlyWeekday:
+			rule := MonthlyWeekdayRuleFromSchedule(schedule)
+			if err = rule.Validate(); err != nil {
+				log.WithError(err).WithFields(log.Fields{
+					"context":     common_errors.GetErrorContext(),
+					"project_id":  schedule.ProjectID,
+					"schedule_id": schedule.ID,
+				}).Warn("monthly weekday schedule has an invalid calendar rule")
+				continue
+			}
+
+			_, err = p.addMonthlyRunner(runner, rule)
 		default:
 			log.WithFields(log.Fields{
 				"project_id":  schedule.ProjectID,
@@ -450,6 +462,15 @@ func (p *SchedulePool) addRunner(runner ScheduleRunner, cronFormat string) (int,
 
 func (p *SchedulePool) addOneTimeRunner(runner ScheduleRunner, runAt time.Time) (int, error) {
 	id := p.cron.Schedule(&oneTimeSchedule{runAt: runAt}, runner)
+
+	return int(id), nil
+}
+
+// addMonthlyRunner registers a zone-aware monthly weekday rule. The rule itself
+// implements cron.Schedule and computes absolute instants, so the cron
+// instance's single global location does not constrain the schedule's zone.
+func (p *SchedulePool) addMonthlyRunner(runner ScheduleRunner, rule MonthlyWeekdayRule) (int, error) {
+	id := p.cron.Schedule(rule, runner)
 
 	return int(id), nil
 }

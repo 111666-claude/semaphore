@@ -163,10 +163,27 @@ func validateSchedulePayload(schedule *db.Schedule, w http.ResponseWriter) bool 
 		}
 
 		schedule.CronFormat = ""
+		clearMonthlyWeekdayFields(schedule)
 		return true
 	case db.ScheduleTypeCron:
 		schedule.RunAt = nil
+		clearMonthlyWeekdayFields(schedule)
 		return validateCronFormat(schedule.CronFormat, w)
+	case db.ScheduleTypeMonthlyWeekday:
+		rule := schedules.MonthlyWeekdayRuleFromSchedule(*schedule)
+		if err := rule.Validate(); err != nil {
+			helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "monthly weekday schedule: " + err.Error(),
+			})
+			return false
+		}
+
+		// A monthly weekday rule carries no cron expression and no absolute
+		// run-at instant; drop any stale values from a full-form update that
+		// switched the type.
+		schedule.CronFormat = ""
+		schedule.RunAt = nil
+		return true
 	default:
 		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid schedule type",
@@ -175,9 +192,82 @@ func validateSchedulePayload(schedule *db.Schedule, w http.ResponseWriter) bool 
 	}
 }
 
+// clearMonthlyWeekdayFields resets the calendar-rule columns so a schedule of
+// another type can never persist a half-filled monthly rule.
+func clearMonthlyWeekdayFields(schedule *db.Schedule) {
+	schedule.Timezone = ""
+	schedule.Weekday = 0
+	schedule.MonthWeek = 0
+	schedule.LocalHour = 0
+	schedule.LocalMinute = 0
+}
+
+// SchedulePreviewResponse is the backend-authoritative next-run preview for a
+// monthly_weekday rule (and, when a cron_format is supplied, the cron
+// expression is validated but the client keeps its own preview for cron).
+type SchedulePreviewResponse struct {
+	Type      string      `json:"type"`
+	Timezone  string      `json:"timezone"`
+	DSTPolicy string      `json:"dst_policy"`
+	NextRun   time.Time   `json:"next_run"`
+	NextRuns  []time.Time `json:"next_runs"`
+}
+
+// PreviewSchedule returns the next execution instants for the schedule timing
+// in the request body. It is used by the schedule form to show a
+// DST-correct preview of a monthly weekday rule before saving.
+func PreviewSchedule(w http.ResponseWriter, r *http.Request) {
+	var schedule db.Schedule
+	if !helpers.Bind(w, r, &schedule) {
+		return
+	}
+
+	if schedule.Type != db.ScheduleTypeMonthlyWeekday {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "preview is only supported for monthly_weekday schedules",
+		})
+		return
+	}
+
+	rule := schedules.MonthlyWeekdayRuleFromSchedule(schedule)
+	runs, err := schedules.PreviewMonthlyWeekday(rule, time.Now(), 5)
+	if err != nil {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "monthly weekday schedule: " + err.Error(),
+		})
+		return
+	}
+	if len(runs) == 0 {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "no future execution time could be computed for the rule",
+		})
+		return
+	}
+
+	helpers.WriteJSON(w, http.StatusOK, SchedulePreviewResponse{
+		Type:      db.ScheduleTypeMonthlyWeekday,
+		Timezone:  rule.Timezone,
+		DSTPolicy: schedules.DSTPolicyDescription,
+		NextRun:   runs[0],
+		NextRuns:  runs,
+	})
+}
+
 func ValidateScheduleCronFormat(w http.ResponseWriter, r *http.Request) {
 	var schedule db.Schedule
 	if !helpers.Bind(w, r, &schedule) {
+		return
+	}
+
+	if schedule.Type == db.ScheduleTypeMonthlyWeekday {
+		rule := schedules.MonthlyWeekdayRuleFromSchedule(schedule)
+		if err := rule.Validate(); err != nil {
+			helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+				"error": "monthly weekday schedule: " + err.Error(),
+			})
+			return
+		}
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 

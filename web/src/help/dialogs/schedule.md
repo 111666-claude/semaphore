@@ -5,9 +5,12 @@ form: src/components/ScheduleForm.vue, src/components/TaskParamsForm.vue, src/co
 # Edit Schedule
 
 A schedule starts a task template or a workflow without anyone pressing **Run**: again and again
-by a cron expression, or once at a set moment. Template tasks get the parameters saved in this dialog.
-All times are in the timezone of the Semaphore server, shown next to the time fields: `UTC`
-unless the administrator sets `schedule.timezone` or `SEMAPHORE_SCHEDULE_TIMEZONE`.
+by a cron expression, on a monthly **Nth or last weekday** calendar rule with its own time zone,
+or once at a set moment. Template tasks get the parameters saved in this dialog.
+Cron schedules use the timezone of the Semaphore server, shown next to the time fields: `UTC`
+unless the administrator sets `schedule.timezone` or `SEMAPHORE_SCHEDULE_TIMEZONE`. A monthly
+weekday schedule stores the timezone and the local time on the schedule itself, so the preview
+and the scheduler agree on every node.
 
 ## Name {#scheduleForm-name}
 
@@ -239,11 +242,49 @@ The minutes of the hour the task runs at, in steps of five. With none ticked the
 minute: tick at least one, for example `:00`, for a task that should run once an hour or once a
 day.
 
+## Occurrence of the weekday {#scheduleForm-monthWeek}
+
+Shown for a **Monthly weekday** schedule, the third item in the **New schedule** menu.
+
+Which occurrence of the selected weekday the task runs on: **First** to **Fifth** is the Nth
+weekday of the month (the usual maintenance case is **First**), and **Last** is the last
+weekday of the month. A month without the chosen Nth occurrence has no run and is skipped: the
+**Fifth** Thursday does not exist in February, March or May 2026, so the rule moves to the next
+month that has one instead of firing on the wrong day.
+
+## Weekday {#scheduleForm-weekday}
+
+Shown for a **Monthly weekday** schedule. The day of the week the schedule runs on, from
+**Sunday** (`0`) to **Saturday** (`6`), the same numbering the server uses internally.
+
+## Local time {#scheduleForm-monthlyTime}
+
+Shown for a **Monthly weekday** schedule. The local wall-clock time on a 24-hour clock of the run
+in the selected **Time zone**.
+
+Across a daylight-saving jump the rule still triggers exactly once. The policy is fixed and
+documented: a spring-forward wall time that does not exist is moved forward by the length of the
+clock jump (for example `01:30` on the 2026-03-29 Europe/London jump fires at `02:30` BST), and
+a fall-back wall time that occurs twice uses the first, pre-transition occurrence (for example
+`01:30` on 2026-10-25 fires at `01:30` BST).
+
+## Time zone {#scheduleForm-timezone}
+
+Shown for a **Monthly weekday** schedule. The IANA time zone, for example `Europe/London`, used
+to interpret the local time. The list offers the zones the browser knows and the server validates
+the value.
+
+Unlike cron schedules, which are evaluated in the server-wide `schedule.timezone`, a monthly
+weekday schedule keeps its own zone in the database row. All High Availability nodes therefore
+compute the same instant, and changing the server default does not move an existing schedule.
+
 ## Next run time {#scheduleForm-nextRun}
 
 When the next task would start, by the schedule as it is in the form: in the timezone of the
-server and in the local time of your browser. A dash means the expression is invalid, or is one
-the preview can not read, such as `@daily`.
+schedule (the server timezone for cron and run-once schedules, the chosen zone for a monthly
+weekday rule) and in the local time of your browser. A dash means the expression is invalid, or
+is one the preview can not read, such as `@daily`. For a monthly weekday rule the times come from
+the server preview, which applies the daylight-saving policy above and returns the next five runs.
 
 ## Enabled {#scheduleForm-active}
 

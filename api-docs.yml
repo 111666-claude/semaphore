@@ -2176,7 +2176,42 @@ definitions:
         format: date-time
       type:
         type: string
-        enum: ['', 'run_at']
+        enum: ['', 'run_at', 'monthly_weekday']
+        description: >-
+          '' (or omitted) is a cron schedule using cron_format in the instance
+          schedule.timezone; 'run_at' is a one-off schedule at run_at;
+          'monthly_weekday' is the Nth (or last) weekday of every month at the
+          local wall time given by timezone/local_hour/local_minute.
+      timezone:
+        type: string
+        example: Europe/London
+        description: IANA timezone for a monthly_weekday rule. Required when type is monthly_weekday.
+      weekday:
+        type: integer
+        minimum: 0
+        maximum: 6
+        example: 4
+        description: "Weekday of a monthly_weekday rule using Go numbering (0=Sunday ... 6=Saturday)."
+      month_week:
+        type: integer
+        example: 1
+        description: >-
+          Occurrence of weekday in the month: 1..5 is the Nth occurrence (a
+          month with fewer occurrences has no match and is skipped); -1 is the
+          last occurrence of the weekday in the month.
+        enum: [-1, 1, 2, 3, 4, 5]
+      local_hour:
+        type: integer
+        minimum: 0
+        maximum: 23
+        example: 9
+        description: Scheduled local hour (24-hour clock) in timezone.
+      local_minute:
+        type: integer
+        minimum: 0
+        maximum: 59
+        example: 0
+        description: Scheduled local minute in timezone.
       task_params:
         $ref: '#/definitions/TaskPrams'
 
@@ -2206,9 +2241,57 @@ definitions:
         format: date-time
       type:
         type: string
-        enum: ['', 'run_at']
+        enum: ['', 'run_at', 'monthly_weekday']
+      timezone:
+        type: string
+        example: Europe/London
+        description: IANA timezone of a monthly_weekday rule; empty for cron and run_at schedules.
+      weekday:
+        type: integer
+        minimum: 0
+        maximum: 6
+        example: 4
+        description: Weekday of a monthly_weekday rule (0=Sunday ... 6=Saturday).
+      month_week:
+        type: integer
+        example: 1
+        description: 1..5 = Nth occurrence (months without it are skipped); -1 = last occurrence.
+        enum: [-1, 1, 2, 3, 4, 5]
+      local_hour:
+        type: integer
+        minimum: 0
+        maximum: 23
+        example: 9
+      local_minute:
+        type: integer
+        minimum: 0
+        maximum: 59
+        example: 0
       task_params:
         $ref: '#/definitions/TaskPrams'
+
+  SchedulePreview:
+    type: object
+    properties:
+      type:
+        type: string
+        enum: ['monthly_weekday']
+      timezone:
+        type: string
+        example: Europe/London
+      dst_policy:
+        type: string
+        description: Human-readable description of the DST mapping policy (gap shift-forward, overlap first occurrence).
+      next_run:
+        type: string
+        format: date-time
+        description: The next execution instant in UTC.
+      next_runs:
+        type: array
+        items:
+          type: string
+          format: date-time
+        description: Up to five upcoming execution instants in UTC, ascending.
 
   ViewRequest:
     type: object
@@ -5565,6 +5648,17 @@ paths:
   /project/{project_id}/schedules:
     parameters:
       - $ref: "#/parameters/project_id"
+    get:
+      tags:
+        - schedule
+      summary: list schedules
+      responses:
+        200:
+          description: schedules
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Schedule"
     post:
       tags:
         - schedule
@@ -5580,6 +5674,57 @@ paths:
           description: schedule created
           schema:
             $ref: "#/definitions/Schedule"
+
+  /project/{project_id}/schedules/validate:
+    parameters:
+      - $ref: "#/parameters/project_id"
+    post:
+      tags:
+        - schedule
+      summary: Validate a cron expression or monthly weekday rule
+      description: >-
+        For a cron schedule (type omitted or '') the cron_format is parsed with
+        the standard parser. For a monthly_weekday schedule the timezone and
+        weekday/ordinal/time fields are validated. Returns 200 when valid and
+        400 with an error message otherwise.
+      parameters:
+        - name: schedule
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/ScheduleRequest"
+      responses:
+        200:
+          description: the timing rule is valid
+        400:
+          description: the timing rule is invalid
+
+  /project/{project_id}/schedules/preview:
+    parameters:
+      - $ref: "#/parameters/project_id"
+    post:
+      tags:
+        - schedule
+      summary: Preview the next execution times of a monthly weekday schedule
+      description: >-
+        Computes the next up to five execution instants for a
+        monthly_weekday rule from the server clock, applying the documented
+        DST policy (spring-forward gap: shift the missing local time forward by
+        the jump; fall-back overlap: use the first occurrence). The response
+        instants are UTC; the rule's timezone is echoed back.
+      parameters:
+        - name: schedule
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/ScheduleRequest"
+      responses:
+        200:
+          description: next execution preview
+          schema:
+            $ref: "#/definitions/SchedulePreview"
+        400:
+          description: the rule is invalid or has no future occurrence
 
   # project views
   /project/{project_id}/views:

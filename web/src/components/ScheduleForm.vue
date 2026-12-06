@@ -194,7 +194,7 @@
       </div>
     </div>
 
-    <div v-else>
+    <div v-else-if="type !== 'monthly_weekday'">
       <v-switch
         v-model="rawCron"
         label="Show cron format"
@@ -335,6 +335,85 @@
       </div>
     </div>
 
+    <div v-else data-testid="scheduleForm-monthly">
+      <v-select
+        v-model="item.month_week"
+        label="Occurrence of the weekday"
+        :items="MONTH_WEEK_OPTIONS"
+        item-value="value"
+        item-title="title"
+        :rules="monthWeekRules"
+        required
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        class="mb-3"
+        data-testid="scheduleForm-monthWeek"
+        @update:model-value="scheduleMonthlyPreview()"
+      />
+
+      <v-select
+        v-model="item.weekday"
+        label="Weekday"
+        :items="WEEKDAY_OPTIONS"
+        item-value="value"
+        item-title="title"
+        :rules="weekdayRules"
+        required
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        class="mb-3"
+        data-testid="scheduleForm-weekday"
+        @update:model-value="scheduleMonthlyPreview()"
+      />
+
+      <v-text-field
+        v-model="monthlyTime"
+        type="time"
+        label="Local time"
+        :rules="monthlyTimeRules"
+        required
+        :disabled="formSaving"
+        :suffix="(item.timezone || timezone) + ' time'"
+        variant="outlined"
+        density="compact"
+        class="mb-3"
+        data-testid="scheduleForm-monthlyTime"
+        @update:model-value="onMonthlyTimeInput"
+      ></v-text-field>
+
+      <v-autocomplete
+        v-model="item.timezone"
+        label="Time zone"
+        :items="TIMEZONE_OPTIONS"
+        item-value="value"
+        item-title="title"
+        :rules="[v => !!v || 'Time zone is required']"
+        required
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        :menu-props="{ maxHeight: 304 }"
+        data-testid="scheduleForm-timezone"
+        @update:model-value="scheduleMonthlyPreview()"
+      />
+
+      <div
+        v-if="monthlyPreviewError"
+        class="text-error text-caption mt-1"
+        data-testid="scheduleForm-monthlyPreviewError"
+      >{{ monthlyPreviewError }}</div>
+      <div
+        v-else-if="monthlyPreview"
+        class="text-caption text-medium-emphasis mt-1"
+        data-testid="scheduleForm-monthlyPreviewHint"
+      >
+        Preview computed by the server in {{ item.timezone }}; DST gaps shift forward and
+        repeated fall-back times use the first occurrence.
+      </div>
+    </div>
+
     <div
       class="ScheduleForm__nextRunTitle text-center mb-3"
       :class="{'mt-8': !rawCron, 'mt-3': rawCron}"
@@ -358,7 +437,7 @@
         </thead>
         <tbody>
         <tr data-testid="scheduleForm-nextRunServer">
-          <td>{{ timezone }}</td>
+          <td>{{ effectiveTimezone }}</td>
           <td>{{ nextRunUtcDate }}</td>
           <td>{{ nextRunUtcTime }}</td>
         </tr>
@@ -513,6 +592,15 @@ import {
 } from '@/lib/cronPresets';
 import { getErrorMessage } from '@/lib/error';
 import TaskParamsForm from '@/components/TaskParamsForm.vue';
+import {
+  MONTHLY_WEEKDAY_TYPE,
+  MONTH_WEEK_LAST,
+  MONTH_WEEK_OPTIONS,
+  WEEKDAY_OPTIONS,
+  timezoneOptions,
+  parseLocalTime as parseMonthlyLocalTime,
+  formatLocalTime,
+} from '@/lib/monthlySchedule';
 
 dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
@@ -669,6 +757,29 @@ export default {
       MONTHS,
       WEEKDAYS,
       MINUTES,
+      // Monthly Nth/last-weekday calendar schedule controls.
+      MONTH_WEEK_OPTIONS,
+      WEEKDAY_OPTIONS,
+      TIMEZONE_OPTIONS: timezoneOptions(),
+      monthlyTime: '',
+      monthlyPreview: null,
+      monthlyPreviewError: null,
+      monthlyPreviewTimer: null,
+      monthlyPreviewSeq: 0,
+      // Rule arrays live in the script so the template carries no comparison
+      // operators inside attributes (the help coverage label extractor scans
+      // the template for the tag start).
+      monthWeekRules: [
+        (v) => v === MONTH_WEEK_LAST ||
+          (Number.isInteger(v) && v >= 1 && v <= 5) ||
+          'Choose First..Fifth or Last',
+      ],
+      weekdayRules: [
+        (v) => (Number.isInteger(v) && v >= 0 && v <= 6) || 'Choose a weekday',
+      ],
+      monthlyTimeRules: [
+        (v) => !!parseMonthlyLocalTime(v) || 'Provide a valid time (HH:MM)',
+      ],
       minutes: [],
       hours: [],
       days: [],
@@ -737,6 +848,18 @@ export default {
       return 'Local';
     },
 
+    /**
+     * The zone the "Next run time" table formats the server row in. A
+     * monthly_weekday schedule carries its own timezone on the item; cron and
+     * run_at schedules keep the instance-wide schedule.timezone prop.
+     */
+    effectiveTimezone() {
+      if (this.type === 'monthly_weekday' && this.item && this.item.timezone) {
+        return this.item.timezone;
+      }
+      return this.timezone;
+    },
+
     workflowsEnabled() {
       return !!(this.features && this.features.workflows);
     },
@@ -761,7 +884,7 @@ export default {
     },
 
     nextRunUtcDate() {
-      return formatDateInTZ(this.nextRunTime(), this.timezone);
+      return formatDateInTZ(this.nextRunTime(), this.effectiveTimezone);
     },
 
     nextRunLocalDate() {
@@ -770,7 +893,7 @@ export default {
     },
 
     nextRunUtcTime() {
-      return formatTimeInTZ(this.nextRunTime(), this.timezone);
+      return formatTimeInTZ(this.nextRunTime(), this.effectiveTimezone);
     },
 
     nextRunLocalTime() {
@@ -813,6 +936,14 @@ export default {
     },
 
     nextRunTime() {
+      if (this.type === 'monthly_weekday') {
+        // The backend preview is authoritative for the Nth/last weekday rule
+        // and its DST mapping; before the first response the table shows '—'.
+        return this.monthlyPreview && this.monthlyPreview.next_run
+          ? new Date(this.monthlyPreview.next_run)
+          : null;
+      }
+
       if (this.type === 'run_at') {
         const runAt = this.item.run_at ? dayjs(this.item.run_at) : null;
         const parsed = this.runAtInput
@@ -850,6 +981,99 @@ export default {
       } catch (err) {
         return getErrorMessage(err);
       }
+    },
+
+    // Syncs the HH:MM input into the item's local_hour/local_minute columns.
+    onMonthlyTimeInput(value) {
+      const parsed = parseMonthlyLocalTime(value);
+      if (parsed) {
+        this.item.local_hour = parsed.hour;
+        this.item.local_minute = parsed.minute;
+      }
+      this.scheduleMonthlyPreview();
+    },
+
+    // Debounced backend preview for the monthly weekday rule.
+    scheduleMonthlyPreview() {
+      if (this.type !== 'monthly_weekday') {
+        return;
+      }
+      if (this.monthlyPreviewTimer) {
+        clearTimeout(this.monthlyPreviewTimer);
+      }
+      this.monthlyPreviewTimer = setTimeout(() => {
+        this.fetchMonthlyPreview();
+      }, 250);
+    },
+
+    async fetchMonthlyPreview() {
+      const parsedTime = parseMonthlyLocalTime(this.monthlyTime);
+      const ordinalValid = this.item.month_week === -1 ||
+        (Number.isInteger(this.item.month_week) && this.item.month_week >= 1 && this.item.month_week <= 5);
+      const weekdayValid = Number.isInteger(this.item.weekday) &&
+        this.item.weekday >= 0 && this.item.weekday <= 6;
+
+      if (!this.item || !this.item.timezone || !parsedTime || !ordinalValid || !weekdayValid) {
+        this.monthlyPreview = null;
+        this.monthlyPreviewError = null;
+        return;
+      }
+
+      this.item.local_hour = parsedTime.hour;
+      this.item.local_minute = parsedTime.minute;
+
+      const seq = ++this.monthlyPreviewSeq;
+      try {
+        const { data } = await axios({
+          method: 'post',
+          url: `/api/project/${this.projectId}/schedules/preview`,
+          responseType: 'json',
+          data: {
+            project_id: this.projectId,
+            type: MONTHLY_WEEKDAY_TYPE,
+            timezone: this.item.timezone,
+            weekday: this.item.weekday,
+            month_week: this.item.month_week,
+            local_hour: this.item.local_hour,
+            local_minute: this.item.local_minute,
+          },
+        });
+        if (seq !== this.monthlyPreviewSeq) {
+          return; // a newer edit superseded this response
+        }
+        this.monthlyPreview = data;
+        this.monthlyPreviewError = null;
+      } catch (err) {
+        if (seq !== this.monthlyPreviewSeq) {
+          return;
+        }
+        this.monthlyPreview = null;
+        this.monthlyPreviewError = getErrorMessage(err);
+      }
+    },
+
+    // Seeds the monthly controls from the loaded row (or the headline
+    // first-Thursday 09:00 default for a new schedule).
+    initMonthlyForm() {
+      if (!this.item.timezone) {
+        this.item.timezone = this.timezone || 'UTC';
+      }
+      if (this.item.month_week === undefined || this.item.month_week === null) {
+        this.item.month_week = 1;
+      }
+      if (this.item.weekday === undefined || this.item.weekday === null) {
+        this.item.weekday = 4; // Thursday, matching the first-Thursday maintenance case
+      }
+      if (this.item.local_hour === undefined || this.item.local_hour === null) {
+        this.item.local_hour = 9;
+      }
+      if (this.item.local_minute === undefined || this.item.local_minute === null) {
+        this.item.local_minute = 0;
+      }
+      this.monthlyTime = formatLocalTime(this.item.local_hour, this.item.local_minute);
+      this.monthlyPreview = null;
+      this.monthlyPreviewError = null;
+      this.scheduleMonthlyPreview();
     },
 
     async refreshCheckboxes() {
@@ -969,6 +1193,11 @@ export default {
         this.item.task_params = {};
       }
 
+      if (this.type === 'monthly_weekday') {
+        this.initMonthlyForm();
+        return;
+      }
+
       if (this.item.run_at) {
         this.setRunAtInputFromItem();
       } else if (this.type === 'run_at') {
@@ -978,6 +1207,12 @@ export default {
       }
 
       this.refreshCheckboxes();
+    },
+
+    unmounted() {
+      if (this.monthlyPreviewTimer) {
+        clearTimeout(this.monthlyPreviewTimer);
+      }
     },
 
     async beforeSave() {
@@ -1002,6 +1237,20 @@ export default {
 
         this.item.run_at = parsed.toISOString();
         this.item.cron_format = this.item.cron_format || '';
+      } else if (this.type === 'monthly_weekday') {
+        const parsedTime = parseMonthlyLocalTime(this.monthlyTime);
+        if (!parsedTime) {
+          this.formError = 'Please provide a valid local time (HH:MM) for the monthly schedule.';
+          throw new Error(this.formError);
+        }
+
+        this.item.local_hour = parsedTime.hour;
+        this.item.local_minute = parsedTime.minute;
+        if (!this.item.timezone) {
+          this.item.timezone = this.timezone || 'UTC';
+        }
+        this.item.cron_format = '';
+        this.item.run_at = null;
       } else {
         this.item.run_at = null;
       }

@@ -81,6 +81,16 @@
           </v-list-item>
           <v-list-item
             link
+            @click="editSchedule('new', 'monthly_weekday');"
+            data-testid="schedule-new-monthly"
+          >
+            <template v-slot:prepend>
+              <v-icon>mdi-calendar-week</v-icon>
+            </template>
+            <v-list-item-title>Monthly weekday</v-list-item-title>
+          </v-list-item>
+          <v-list-item
+            link
             @click="editSchedule('new', 'run_at');"
             data-testid="schedule-new-runAt"
           >
@@ -148,6 +158,12 @@
       <template v-slot:item.cron_format="{ item }">
         <div v-if="item.type === 'run_at'" data-testid="schedule-rowRunAt">
           {{ formatRunAt(item) }}
+        </div>
+        <div
+          v-else-if="item.type === 'monthly_weekday'"
+          data-testid="schedule-rowMonthly"
+        >
+          {{ formatMonthlyWeekday(item) }}
         </div>
         <code v-else data-testid="schedule-rowCron">{{ item.cron_format }}</code>
       </template>
@@ -268,6 +284,7 @@ import axios from 'axios';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezonePlugin from 'dayjs/plugin/timezone';
+import { describeMonthlyWeekday } from '@/lib/monthlySchedule';
 
 dayjs.extend(utc);
 dayjs.extend(timezonePlugin);
@@ -324,6 +341,10 @@ export default {
       }
 
       return `${parsed.format('YYYY-MM-DD HH:mm')} (${tz})`;
+    },
+
+    formatMonthlyWeekday(item) {
+      return describeMonthlyWeekday(item);
     },
 
     async setActive(scheduleId, active) {

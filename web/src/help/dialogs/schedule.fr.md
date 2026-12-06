@@ -247,6 +247,33 @@ Les minutes de l'heure auxquelles la tâche s'exécute, par pas de cinq. Si aucu
 tâche s'exécute chaque minute : cochez-en au moins une, par exemple `:00`, pour une tâche qui doit
 s'exécuter une fois par heure ou une fois par jour.
 
+## Occurrence of the weekday {#scheduleForm-monthWeek}
+
+Shown for a **Monthly weekday** schedule. Which occurrence of the selected weekday the task runs
+on: **First** to **Fifth** is the Nth weekday of the month, and **Last** is the last weekday of
+the month. A month without the chosen Nth occurrence has no run and is skipped; for example the
+**Fifth** Thursday does not exist in February, March or May 2026, so the schedule moves to the
+next month that has one.
+
+## Weekday {#scheduleForm-weekday}
+
+Shown for a **Monthly weekday** schedule. The day of the week the schedule runs on, from
+**Sunday** (`0`) to **Saturday** (`6`), using the same numbering as the server.
+
+## Local time {#scheduleForm-monthlyTime}
+
+Shown for a **Monthly weekday** schedule. The local wall-clock time on a 24-hour clock of the
+run in the selected **Time zone**. Across a daylight-saving jump the rule triggers exactly once:
+a spring-forward time that does not exist is moved forward by the clock jump, and a fall-back
+time that occurs twice uses the first occurrence.
+
+## Time zone {#scheduleForm-timezone}
+
+Shown for a **Monthly weekday** schedule. The IANA time zone, for example `Europe/London`, used
+to interpret the local time. A monthly weekday schedule stores its own zone on the row, so all
+High Availability nodes compute the same instant; cron schedules keep using the server-wide
+`schedule.timezone`.
+
 ## Next run time {#scheduleForm-nextRun}
 
 Le moment où la prochaine tâche démarrerait, d'après le calendrier tel qu'il figure dans le
