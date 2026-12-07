@@ -828,8 +828,8 @@ func oidcLogin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to initialize OIDC provider. Contact your administrator.", http.StatusInternalServerError)
 		return
 	}
-	state := generateStateOauthCookie(w, returnPath, linkMode)
-	u := oauth.AuthCodeURL(state)
+	state, verifier := generateStateOauthCookie(w, pid, returnPath, linkMode)
+	u := oauth.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier))
 	status := http.StatusTemporaryRedirect
 	if r.Method == http.MethodPost {
 		// 303 turns the form POST into a GET on the IdP authorize URL.
@@ -838,15 +838,39 @@ func oidcLogin(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, u, status)
 }
 
+// pkceCookieTTL bounds how long an initiated OIDC sign-in may stay unfinished
+// before its PKCE verifier is rejected. 10 minutes matches the typical
+// authorization-code lifetime and is far shorter than a browser session.
+const pkceCookieTTL = 10 * time.Minute
+
+// pkceCookieName returns the cookie holding the PKCE verifier of one sign-in
+// attempt. The name carries the state ID so two login pages open in the same
+// browser keep independent verifiers instead of overwriting a single cookie.
+func pkceCookieName(stateID string) string {
+	return "oidcpkce_" + stateID
+}
+
 type oAuthState struct {
+	// ID references the per-attempt PKCE cookie. It is also the CSRF token
+	// checked against that cookie, so state, verifier, provider and browser
+	// session cannot be mixed across attempts.
+	ID     string `json:"id"`
 	Csrf   string `json:"csrf"`
 	Return string `json:"return"`
 	Link   bool   `json:"link,omitempty"`
 }
 
-func generateStateOauthCookie(w http.ResponseWriter, returnPath string, link bool) string {
+// oidcPkceData is the signed, tamper-proof payload stored per sign-in attempt.
+type oidcPkceData struct {
+	StateID  string `json:"state_id"`
+	Provider string `json:"provider"`
+	Verifier string `json:"verifier"`
+	Expires  int64  `json:"expires"`
+}
 
-	expiration := tz.Now().Add(365 * 24 * time.Hour)
+func generateStateOauthCookie(w http.ResponseWriter, providerID string, returnPath string, link bool) (state string, verifier string) {
+
+	stateID := random.String(32)
 
 	b := make([]byte, 16)
 	_, err := rand.Read(b)
@@ -854,28 +878,99 @@ func generateStateOauthCookie(w http.ResponseWriter, returnPath string, link boo
 		panic(err)
 	}
 
-	state := oAuthState{
+	verifier = oauth2.GenerateVerifier()
+
+	stateData := oAuthState{
+		ID:     stateID,
 		Csrf:   base64.URLEncoding.EncodeToString(b),
 		Return: returnPath,
 		Link:   link,
 	}
 
-	// Secure flag is not set to allow Semaphore to be used without HTTPS inside private networks
-	cookie := http.Cookie{
-		Name:     "oauthstate",
-		Value:    state.Csrf,
-		Expires:  expiration,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+	pkce := oidcPkceData{
+		StateID:  stateID,
+		Provider: providerID,
+		Verifier: verifier,
+		Expires:  tz.Now().Add(pkceCookieTTL).Unix(),
 	}
-	http.SetCookie(w, &cookie)
 
-	stateBytes, err := json.Marshal(state)
+	encoded, err := util.Cookie.Encode(pkceCookieName(stateID), &pkce)
 	if err != nil {
 		panic(err)
 	}
 
-	return base64.URLEncoding.EncodeToString(stateBytes)
+	// Secure flag is not set to allow Semaphore to be used without HTTPS inside
+	// private networks. The value is signed (and encrypted when configured) via
+	// util.Cookie, so the verifier cannot be read or forged from the cookie.
+	cookie := http.Cookie{
+		Name:     pkceCookieName(stateID),
+		Value:    encoded,
+		Expires:  tz.Now().Add(pkceCookieTTL),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isSecureWebHost(),
+		Path:     "/",
+	}
+	http.SetCookie(w, &cookie)
+
+	stateBytes, err := json.Marshal(stateData)
+	if err != nil {
+		panic(err)
+	}
+
+	return base64.URLEncoding.EncodeToString(stateBytes), verifier
+}
+
+// consumePkceCookie looks up and clears the PKCE cookie of the current sign-in
+// attempt, validating that it was issued for this state and provider and has
+// not expired. Clearing the cookie makes the verifier single-use: any replay of
+// the callback finds no cookie and fails. The returned error text is only
+// logged; callers keep the user-facing state messages unchanged.
+func consumePkceCookie(w http.ResponseWriter, r *http.Request, stateData oAuthState, providerID string) (string, error) {
+	if stateData.ID == "" {
+		return "", fmt.Errorf("oidc state has no PKCE reference")
+	}
+
+	cookie, err := r.Cookie(pkceCookieName(stateData.ID))
+	if err != nil {
+		return "", fmt.Errorf("PKCE cookie is missing: %w", err)
+	}
+
+	var pkce oidcPkceData
+	if err = util.Cookie.Decode(pkceCookieName(stateData.ID), cookie.Value, &pkce); err != nil {
+		return "", fmt.Errorf("PKCE cookie is invalid: %w", err)
+	}
+
+	// Drop the verifier before any further check: a malformed, expired or
+	// cross-provider attempt must not leave a reusable cookie behind.
+	clearPkceCookie(w, stateData.ID)
+
+	if pkce.StateID != stateData.ID {
+		return "", fmt.Errorf("PKCE cookie is bound to another state")
+	}
+	if pkce.Provider != providerID {
+		return "", fmt.Errorf("PKCE cookie is bound to provider %q, callback is for %q", pkce.Provider, providerID)
+	}
+	if pkce.Expires <= tz.Now().Unix() {
+		return "", fmt.Errorf("PKCE verifier has expired")
+	}
+	if pkce.Verifier == "" {
+		return "", fmt.Errorf("PKCE cookie carries no verifier")
+	}
+
+	return pkce.Verifier, nil
+}
+
+func clearPkceCookie(w http.ResponseWriter, stateID string) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     pkceCookieName(stateID),
+		Value:    "",
+		Expires:  tz.Now().Add(-time.Hour),
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isSecureWebHost(),
+		Path:     "/",
+	})
 }
 
 type claimResult struct {
@@ -1100,19 +1195,6 @@ func oidcRedirect(w http.ResponseWriter, r *http.Request) {
 		meta.Provider = pid
 	}
 
-	oauthState, err := r.Cookie("oauthstate")
-
-	// Errors are shown as plain text at the current URL instead of a silent
-	// redirect to the login page, so the user can see what went wrong.
-	// Details stay in server logs.
-
-	if err != nil {
-		log.Error(err.Error())
-		recordLoginFailure(r, "", meta, audit.ReasonInvalidState)
-		http.Error(w, "OIDC sign-in failed: state cookie is missing. Try signing in again.", http.StatusBadRequest)
-		return
-	}
-
 	s := r.FormValue("state")
 	b, err := base64.URLEncoding.DecodeString(s)
 
@@ -1133,9 +1215,20 @@ func oidcRedirect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if stateData.Csrf != oauthState.Value {
+	if stateData.Csrf == "" || stateData.ID == "" {
 		recordLoginFailure(r, "", meta, audit.ReasonInvalidState)
-		http.Error(w, "OIDC sign-in failed: state mismatch. Try signing in again.", http.StatusBadRequest)
+		http.Error(w, "OIDC sign-in failed: invalid state. Try signing in again.", http.StatusBadRequest)
+		return
+	}
+
+	// The verifier is stored in a per-attempt signed cookie, bound to this
+	// state ID and provider. It is consumed here, so an expired, cross-provider
+	// or replayed callback fails before any code exchange.
+	codeVerifier, err := consumePkceCookie(w, r, stateData, pid)
+	if err != nil {
+		log.Error(err.Error())
+		recordLoginFailure(r, "", meta, audit.ReasonInvalidState)
+		http.Error(w, "OIDC sign-in failed: state cookie is missing. Try signing in again.", http.StatusBadRequest)
 		return
 	}
 
@@ -1165,7 +1258,7 @@ func oidcRedirect(w http.ResponseWriter, r *http.Request) {
 
 	code := r.URL.Query().Get("code")
 
-	oauth2Token, err := oauth.Exchange(ctx, code)
+	oauth2Token, err := oauth.Exchange(ctx, code, oauth2.VerifierOption(codeVerifier))
 	if err != nil {
 		log.Error(err.Error())
 		recordLoginFailure(r, "", meta, audit.ReasonProviderError)

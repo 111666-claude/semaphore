@@ -1,7 +1,6 @@
 package api
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -195,9 +194,14 @@ func TestOidcRedirect_MissingStateIsRecorded(t *testing.T) {
 func TestOidcRedirect_UnknownProviderIsRecorded(t *testing.T) {
 	store := setupSessionTest(t)
 	util.Config.OidcProviders = map[string]util.OidcProvider{}
-	state := base64.URLEncoding.EncodeToString([]byte(`{"csrf":"abc"}`))
-	r := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/nope/redirect?state="+state, nil)
-	r.AddCookie(&http.Cookie{Name: "oauthstate", Value: "abc"})
+	// A fully valid PKCE attempt is required to get past state validation so
+	// the unknown-provider failure reason can be observed.
+	loginW := httptest.NewRecorder()
+	stateStr, _ := generateStateOauthCookie(loginW, "nope", "", false)
+	r := httptest.NewRequest(http.MethodGet, "/api/auth/oidc/nope/redirect?state="+stateStr, nil)
+	for _, c := range loginW.Result().Cookies() {
+		r.AddCookie(c)
+	}
 	r = mux.SetURLVars(helpers.SetContextValue(r, "store", store), map[string]string{"provider": "nope"})
 	r, rec := withAuditRecorder(r)
 

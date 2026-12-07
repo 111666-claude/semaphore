@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
-	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/gorilla/securecookie"
+	"github.com/semaphoreui/semaphore/pkg/tz"
 	"github.com/semaphoreui/semaphore/util"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/oauth2"
 )
 
 func TestEmailVerifiedClaim(t *testing.T) {
@@ -157,11 +159,25 @@ func TestIsSecureWebHost(t *testing.T) {
 	}
 }
 
+func setupPkceTest(t *testing.T) {
+	t.Helper()
+	config, cookie := util.Config, util.Cookie
+	t.Cleanup(func() {
+		util.Config = config
+		util.Cookie = cookie
+	})
+	util.Config = &util.ConfigType{
+		Mfa: &util.MultifactorAuthConfig{Totp: &util.TotpConfig{}},
+	}
+	util.Cookie = securecookie.New(securecookie.GenerateRandomKey(32), nil)
+}
+
 func TestGenerateStateOauthCookie(t *testing.T) {
+	setupPkceTest(t)
 	w := httptest.NewRecorder()
 	returnPath := "/dashboard"
 
-	stateStr := generateStateOauthCookie(w, returnPath, false)
+	stateStr, verifier := generateStateOauthCookie(w, "corp", returnPath, false)
 
 	// Test 1: Verify returned state is valid base64
 	stateBytes, err := base64.URLEncoding.DecodeString(stateStr)
@@ -182,40 +198,46 @@ func TestGenerateStateOauthCookie(t *testing.T) {
 	_, err = base64.URLEncoding.DecodeString(state.Csrf)
 	assert.NoError(t, err, "CSRF token should be valid base64")
 
-	// Test 6: Verify cookie is set
+	// Test 6: The state carries the PKCE cookie reference.
+	assert.NotEmpty(t, state.ID, "State should reference a PKCE cookie")
+
+	// Test 7: Verify cookie is set
 	cookies := w.Result().Cookies()
 	assert.NotEmpty(t, cookies, "At least one cookie should be set")
 
-	// Test 7: Verify cookie has correct name
-	var oauthCookie *http.Cookie
+	// Test 8: Verify the per-attempt PKCE cookie exists
+	var pkceCookie *http.Cookie
 	for _, cookie := range cookies {
-		if cookie.Name == "oauthstate" {
-			oauthCookie = cookie
+		if cookie.Name == pkceCookieName(state.ID) {
+			pkceCookie = cookie
 			break
 		}
 	}
-	assert.NotNil(t, oauthCookie, "Cookie 'oauthstate' should be set")
+	assert.NotNil(t, pkceCookie, "Per-attempt PKCE cookie should be set")
 
-	// Test 8: Verify cookie value matches CSRF token in state
-	assert.Equal(t, state.Csrf, oauthCookie.Value, "Cookie value should match CSRF token")
+	// Test 9: The cookie value is signed, never the raw verifier.
+	assert.NotEqual(t, verifier, pkceCookie.Value)
 
-	// Test 9: Verify cookie has expiration set (should be ~365 days)
-	assert.False(t, oauthCookie.Expires.IsZero(), "Cookie expiration should be set")
+	// Test 10: The signed payload round-trips and is bound to this state
+	// and provider.
+	var pkce oidcPkceData
+	require.NoError(t, util.Cookie.Decode(pkceCookie.Name, pkceCookie.Value, &pkce))
+	assert.Equal(t, state.ID, pkce.StateID)
+	assert.Equal(t, "corp", pkce.Provider)
+	assert.Equal(t, verifier, pkce.Verifier)
+	assert.Greater(t, pkce.Expires, tz.Now().Unix())
 
-	expectedExpiration := time.Now().Add(365 * 24 * time.Hour)
-	timeDiff := oauthCookie.Expires.Sub(expectedExpiration)
-	if timeDiff < 0 {
-		timeDiff = -timeDiff
-	}
-	// Allow 5 seconds tolerance for test execution time
-	assert.LessOrEqual(t, timeDiff, 5*time.Second, "Cookie expiration should be within 5 seconds of expected")
+	// Test 11: The verifier is a fresh RFC 7636 S256 verifier (43 chars).
+	assert.Len(t, verifier, 43)
+	assert.Len(t, oauth2.S256ChallengeFromVerifier(verifier), 43)
 }
 
 func TestGenerateStateOauthCookieEmptyReturnPath(t *testing.T) {
+	setupPkceTest(t)
 	w := httptest.NewRecorder()
 	returnPath := ""
 
-	stateStr := generateStateOauthCookie(w, returnPath, false)
+	stateStr, _ := generateStateOauthCookie(w, "corp", returnPath, false)
 
 	// Decode and verify state
 	stateBytes, err := base64.URLEncoding.DecodeString(stateStr)
@@ -260,12 +282,13 @@ func TestOidcLoginLinkMode(t *testing.T) {
 }
 
 func TestGenerateStateOauthCookieUniqueness(t *testing.T) {
+	setupPkceTest(t)
 	// Generate two states and verify they have different CSRF tokens
 	w1 := httptest.NewRecorder()
 	w2 := httptest.NewRecorder()
 
-	state1Str := generateStateOauthCookie(w1, "/path1", false)
-	state2Str := generateStateOauthCookie(w2, "/path2", false)
+	state1Str, verifier1 := generateStateOauthCookie(w1, "corp", "/path1", false)
+	state2Str, verifier2 := generateStateOauthCookie(w2, "corp", "/path2", false)
 
 	// Decode states
 	state1Bytes, err1 := base64.URLEncoding.DecodeString(state1Str)
@@ -284,6 +307,12 @@ func TestGenerateStateOauthCookieUniqueness(t *testing.T) {
 
 	// Verify states are different
 	assert.NotEqual(t, state1Str, state2Str, "Multiple calls should generate different state strings")
+
+	// Each attempt gets its own verifier and its own cookie, so two login
+	// pages open in the same browser cannot share a verifier.
+	assert.NotEqual(t, verifier1, verifier2)
+	assert.NotEqual(t, state1.ID, state2.ID)
+	assert.NotEqual(t, pkceCookieName(state1.ID), pkceCookieName(state2.ID))
 }
 
 // Without web_host the redirect must stay rooted at the web root.
