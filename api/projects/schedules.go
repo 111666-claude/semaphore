@@ -12,6 +12,7 @@ import (
 	"github.com/semaphoreui/semaphore/pro_interfaces"
 	"github.com/semaphoreui/semaphore/services/audit"
 	"github.com/semaphoreui/semaphore/services/schedules"
+	"github.com/semaphoreui/semaphore/util"
 )
 
 // workflowSchedulesProOnly is the 403 body when a schedule would start a workflow without
@@ -167,12 +168,58 @@ func validateSchedulePayload(schedule *db.Schedule, w http.ResponseWriter) bool 
 	case db.ScheduleTypeCron:
 		schedule.RunAt = nil
 		return validateCronFormat(schedule.CronFormat, w)
+	case db.ScheduleTypeFile:
+		return validateFileSchedulePayload(schedule, w)
 	default:
 		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "invalid schedule type",
 		})
 		return false
 	}
+}
+
+// validateFileSchedulePayload checks the file trigger's path boundary against
+// the server-configured allowed roots and its event vocabulary, then normalizes
+// the fields the pool persists and watches.
+func validateFileSchedulePayload(schedule *db.Schedule, w http.ResponseWriter) bool {
+	if schedule.WorkflowID != nil {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "file event triggers can run a template only",
+		})
+		return false
+	}
+
+	if schedule.RepositoryID != nil {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": "a file event trigger cannot check a repository for commits",
+		})
+		return false
+	}
+
+	roots := util.Config.Schedule.FileTriggerAllowedRoots()
+	watchPath, err := schedules.ValidateWatchPath(schedule.WatchPath, roots)
+	if err != nil {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": err.Error(),
+		})
+		return false
+	}
+	schedule.WatchPath = watchPath
+
+	events, err := schedules.ValidateFileEvents(schedule.FileEvents)
+	if err != nil {
+		helpers.WriteJSON(w, http.StatusBadRequest, map[string]string{
+			"error": err.Error(),
+		})
+		return false
+	}
+	schedule.FileEvents = events
+
+	// A file trigger carries no time expression or one-shot semantics.
+	schedule.CronFormat = ""
+	schedule.RunAt = nil
+	schedule.DeleteAfterRun = false
+	return true
 }
 
 func ValidateScheduleCronFormat(w http.ResponseWriter, r *http.Request) {

@@ -364,6 +364,63 @@ type MetricsConfig struct {
 
 type ScheduleConfig struct {
 	Timezone string `json:"timezone,omitempty" env:"SEMAPHORE_SCHEDULE_TIMEZONE" default:"UTC"`
+
+	// FileTrigger configures the optional file-event schedule trigger. When
+	// AllowedRoots is empty the trigger is disabled: the schedule pool starts
+	// no file watchers and the API rejects file-type schedules.
+	FileTrigger *FileTriggerConfig `json:"file_trigger,omitempty"`
+}
+
+// FileTriggerConfig bounds the file-event trigger to administrator-approved
+// directories and tunes event coalescing.
+type FileTriggerConfig struct {
+	// AllowedRoots are the only directories a file-trigger schedule may
+	// watch. A schedule's watch_path must be equal to or inside one of them
+	// (symlinks are resolved before the boundary check).
+	AllowedRoots []string `json:"allowed_roots,omitempty" env:"SEMAPHORE_SCHEDULE_FILE_TRIGGER_ALLOWED_ROOTS"`
+
+	// CoalesceDelay is the quiet period after the last matching event in a
+	// burst before the pool starts one task for the whole burst. Accepts a
+	// Go duration string such as "500ms" or "2s".
+	CoalesceDelay string `json:"coalesce_delay,omitempty" env:"SEMAPHORE_SCHEDULE_FILE_TRIGGER_COALESCE_DELAY" default:"500ms"`
+}
+
+// DefaultFileTriggerCoalesceDelay is the burst quiet window when
+// schedule.file_trigger.coalesce_delay is unset or invalid.
+const DefaultFileTriggerCoalesceDelay = 500 * time.Millisecond
+
+// FileTriggerAllowedRoots returns the configured allowed roots as cleaned
+// absolute paths. A nil schedule configuration yields nil, which disables the
+// file trigger.
+func (s *ScheduleConfig) FileTriggerAllowedRoots() []string {
+	if s == nil || s.FileTrigger == nil {
+		return nil
+	}
+
+	roots := make([]string, 0, len(s.FileTrigger.AllowedRoots))
+	for _, root := range s.FileTrigger.AllowedRoots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		if abs, err := filepath.Abs(root); err == nil {
+			root = filepath.Clean(abs)
+		}
+		roots = append(roots, root)
+	}
+	return roots
+}
+
+// FileTriggerCoalesceDelay returns the burst coalescing quiet window, falling
+// back to DefaultFileTriggerCoalesceDelay when the configuration is absent or
+// the duration cannot be parsed.
+func (s *ScheduleConfig) FileTriggerCoalesceDelay() time.Duration {
+	if s != nil && s.FileTrigger != nil && strings.TrimSpace(s.FileTrigger.CoalesceDelay) != "" {
+		if d, err := time.ParseDuration(strings.TrimSpace(s.FileTrigger.CoalesceDelay)); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultFileTriggerCoalesceDelay
 }
 
 type DebuggingConfig struct {

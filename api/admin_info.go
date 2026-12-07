@@ -92,6 +92,7 @@ func getAdminInfo(w http.ResponseWriter, r *http.Request) {
 	} else {
 		systemInfo["schedule_timezone"] = "UTC"
 	}
+	systemInfo["schedule_file_roots"] = util.Config.Schedule.FileTriggerAllowedRoots()
 
 	// Feature flags
 	features := map[string]any{

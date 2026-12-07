@@ -41,8 +41,8 @@ func (d *SqlDb) CreateSchedule(schedule db.Schedule) (newSchedule db.Schedule, e
 
 	insertID, err := d.insert(
 		"id",
-		"insert into project__schedule (project_id, template_id, workflow_id, cron_format, repository_id, `name`, `active`, run_at, `type`, task_params_id, delete_after_run)"+
-			"values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"insert into project__schedule (project_id, template_id, workflow_id, cron_format, repository_id, `name`, `active`, run_at, `type`, task_params_id, delete_after_run, watch_path, file_events)"+
+			"values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		schedule.ProjectID,
 		schedule.TemplateID,
 		schedule.WorkflowID,
@@ -53,7 +53,9 @@ func (d *SqlDb) CreateSchedule(schedule db.Schedule) (newSchedule db.Schedule, e
 		schedule.RunAt,
 		schedule.Type,
 		schedule.TaskParamsID,
-		schedule.DeleteAfterRun)
+		schedule.DeleteAfterRun,
+		schedule.WatchPath,
+		schedule.FileEvents)
 
 	if err != nil {
 		return
@@ -130,7 +132,9 @@ func (d *SqlDb) UpdateSchedule(schedule db.Schedule) (err error) {
 		"`type`=?, "+
 		"last_commit_hash = NULL, "+
 		"task_params_id=?, "+
-		"delete_after_run=? "+
+		"delete_after_run=?, "+
+		"watch_path=?, "+
+		"file_events=? "+
 		"where project_id=? and id=?",
 		schedule.CronFormat,
 		schedule.RepositoryID,
@@ -142,6 +146,8 @@ func (d *SqlDb) UpdateSchedule(schedule db.Schedule) (err error) {
 		schedule.Type,
 		schedule.TaskParamsID,
 		schedule.DeleteAfterRun,
+		schedule.WatchPath,
+		schedule.FileEvents,
 		schedule.ProjectID,
 		schedule.ID)
 
@@ -206,7 +212,9 @@ func (d *SqlDb) DeleteSchedule(projectID int, scheduleID int) (err error) {
 }
 
 func (d *SqlDb) GetSchedules() (schedules []db.Schedule, err error) {
-	_, err = d.selectAll(&schedules, "select * from project__schedule where cron_format != '' or run_at is not null")
+	// The pool loads every schedulable row: cron rows have a cron_format,
+	// run_at rows a run_at, and file triggers a type of 'file'.
+	_, err = d.selectAll(&schedules, "select * from project__schedule where cron_format != '' or run_at is not null or `type` = ?", db.ScheduleTypeFile)
 	return
 }
 

@@ -26,10 +26,13 @@ type SystemInfo struct {
 	SubscriptionState string                  `json:"subscription_state"`
 	GitClient         string                  `json:"git_client"`
 	ScheduleTimezone  string                  `json:"schedule_timezone"`
-	Teams             *util.TeamsConfig       `json:"teams"`
-	Roles             []db.Role               `json:"roles"`
-	BoltdbUsed        bool                    `json:"boltdb_used"`
-	JWT               SystemInfoJWT           `json:"jwt"`
+	// ScheduleFileRoots are the administrator-configured directories a file
+	// event trigger may watch; empty means the file trigger is disabled.
+	ScheduleFileRoots []string          `json:"schedule_file_roots,omitempty"`
+	Teams             *util.TeamsConfig `json:"teams"`
+	Roles             []db.Role         `json:"roles"`
+	BoltdbUsed        bool              `json:"boltdb_used"`
+	JWT               SystemInfoJWT     `json:"jwt"`
 }
 
 // SystemInfoJWT exposes the global JWT configuration for the WebUI.
@@ -64,6 +67,8 @@ func (c *SystemInfoController) GetSystemInfo(w http.ResponseWriter, r *http.Requ
 	if timezone == "" {
 		timezone = "UTC"
 	}
+
+	fileRoots := util.Config.Schedule.FileTriggerAllowedRoots()
 
 	roles, err := helpers.Store(r).GetSharedRoles()
 	if err != nil {
@@ -106,6 +111,7 @@ func (c *SystemInfoController) GetSystemInfo(w http.ResponseWriter, r *http.Requ
 		SubscriptionState: token.State,
 		GitClient:         util.Config.GitClientId,
 		ScheduleTimezone:  timezone,
+		ScheduleFileRoots: fileRoots,
 		Teams:             util.Config.Teams,
 		Roles:             roles,
 		BoltdbUsed:        util.Config.Dialect == "bolt",

@@ -176,8 +176,69 @@ func (r ScheduleRunner) Run() {
 }
 
 // runTemplate starts a task of the schedule's template, with the schedule's
-// task params when it has any.
+// task params when it has any. Cron and run_at schedules attribute the run to
+// the scheduler trigger exactly as before.
 func (r ScheduleRunner) runTemplate(schedule db.Schedule) {
+	r.startTemplate(schedule, nil, audit.TriggerSchedule)
+}
+
+// RunFileEvent is the entry point for a coalesced file-event burst. It
+// re-reads the schedule from the database first: a schedule that was deleted
+// or deactivated after the watch was installed, or whose template was
+// deleted, must not start a task. The HA dedup lock is taken like for any
+// other schedule occurrence.
+func (r ScheduleRunner) RunFileEvent(source FileTriggerSource) {
+	schedule, err := r.pool.store.GetSchedule(r.projectID, r.scheduleID)
+	if err != nil {
+		log.WithError(err).WithFields(log.Fields{
+			"context":     common_errors.GetErrorContext(),
+			"project_id":  r.projectID,
+			"schedule_id": r.scheduleID,
+		}).Error("file trigger: failed to get schedule")
+		return
+	}
+
+	if schedule.Type != db.ScheduleTypeFile {
+		log.WithFields(log.Fields{
+			"project_id":  r.projectID,
+			"schedule_id": r.scheduleID,
+			"type":        schedule.Type,
+		}).Warn("file trigger: schedule is no longer a file trigger; skipping")
+		return
+	}
+
+	if !schedule.Active {
+		log.WithFields(source.logFields()).WithFields(log.Fields{
+			"project_id":  r.projectID,
+			"schedule_id": r.scheduleID,
+		}).Debug("file trigger: schedule is disabled; skipping")
+		return
+	}
+
+	// In HA mode, ensure only one node fires this coalesced burst. The lock
+	// is advisory and best-effort, as for cron occurrences.
+	if r.pool.dedup != nil && !r.pool.dedup.TryLockExecution(r.scheduleID) {
+		log.WithFields(source.logFields()).WithFields(log.Fields{
+			"project_id":  r.projectID,
+			"schedule_id": r.scheduleID,
+		}).Debug("file trigger already executed by another node")
+		return
+	}
+
+	if schedule.RunsWorkflow() {
+		// File triggers are created for templates only (the API validates
+		// this); keep a safe path for any row that predates the rule.
+		r.runWorkflow(schedule)
+		return
+	}
+
+	r.startTemplate(schedule, &source, audit.TriggerFileEvent)
+}
+
+// startTemplate builds the task from the schedule's task params, stamps the
+// schedule id, attaches the file trigger source when present, and enqueues
+// the task through the pool's starter.
+func (r ScheduleRunner) startTemplate(schedule db.Schedule, source *FileTriggerSource, trigger string) {
 	logger := log.WithFields(log.Fields{
 		"context":     "schedules",
 		"project_id":  schedule.ProjectID,
@@ -186,6 +247,12 @@ func (r ScheduleRunner) runTemplate(schedule db.Schedule) {
 
 	if schedule.TemplateID == nil {
 		logger.Error("schedule has no template")
+		return
+	}
+
+	starter := r.pool.starter
+	if starter == nil {
+		logger.Error("task starter is not configured for the schedule pool")
 		return
 	}
 
@@ -209,9 +276,17 @@ func (r ScheduleRunner) runTemplate(schedule db.Schedule) {
 	}
 	task.ScheduleID = &schedule.ID
 
-	_, err = r.pool.taskPool.AddTaskFrom(
+	if source != nil {
+		if err = applyFileTriggerSource(&task, *source); err != nil {
+			logger.WithError(err).Error("failed to attach file trigger source")
+			return
+		}
+		logger = logger.WithFields(source.logFields())
+	}
+
+	_, err = starter.AddTaskFrom(
 		audit.WithActor(context.Background(), audit.SystemActor(audit.ComponentScheduler)),
-		audit.TriggerSchedule,
+		trigger,
 		task,
 		nil,
 		"",
@@ -308,12 +383,29 @@ type ScheduleDeduplicator interface {
 	TryLockExecution(scheduleID int) bool
 }
 
+// taskStarter starts the task a schedule fires. *tasks.TaskPool is the
+// production implementation; tests inject a recording fake so the trigger
+// logic can be verified without running Ansible.
+type taskStarter interface {
+	AddTaskFrom(
+		ctx context.Context,
+		trigger string,
+		taskObj db.Task,
+		userID *int,
+		username string,
+		projectID int,
+		needAlias bool,
+	) (newTask db.Task, err error)
+}
+
 type SchedulePool struct {
 	cron              *cron.Cron
 	locker            sync.Locker
 	dedup             ScheduleDeduplicator
 	store             db.Store
 	taskPool          *tasks.TaskPool
+	starter           taskStarter
+	fileTriggers      *fileTriggerManager
 	encryptionService server.AccessKeyEncryptionService
 	keyInstaller      db_lib.AccessKeyInstaller
 	workflowRepo      db.WorkflowManager
@@ -341,6 +433,7 @@ func (p *SchedulePool) init() {
 	}
 	p.cron = cron.New(cron.WithLocation(loc))
 	p.locker = &sync.Mutex{}
+	p.fileTriggers = newFileTriggerManager(p)
 }
 
 func (p *SchedulePool) Refresh() {
@@ -419,6 +512,10 @@ func (p *SchedulePool) Refresh() {
 			}
 
 			_, err = p.addRunner(runner, schedule.CronFormat)
+		case db.ScheduleTypeFile:
+			// File triggers are not cron jobs; the fileTriggerManager
+			// reconciles their watchers from the same schedule list below.
+			continue
 		default:
 			log.WithFields(log.Fields{
 				"project_id":  schedule.ProjectID,
@@ -436,6 +533,11 @@ func (p *SchedulePool) Refresh() {
 			}).Errorf("failed to add schedule")
 		}
 	}
+
+	// Reconcile filesystem watchers for active file-type schedules. This is a
+	// diff against the live watch set, so a periodic Refresh (HA sync) does
+	// not restart watches or reset coalescing windows.
+	p.fileTriggers.reconcile(p, schedules)
 }
 
 func (p *SchedulePool) addRunner(runner ScheduleRunner, cronFormat string) (int, error) {
@@ -466,11 +568,18 @@ func (p *SchedulePool) clear() {
 }
 
 func (p *SchedulePool) Destroy() {
+	// Destroy is safe to call more than once (tests and process shutdown both
+	// may invoke it): the cron pointer is cleared after stop and the watch
+	// manager's close is a no-op once its map is empty.
 	p.locker.Lock()
 	defer p.locker.Unlock()
-	p.cron.Stop()
-	p.clear()
-	p.cron = nil
+
+	if p.cron != nil {
+		p.cron.Stop()
+		p.clear()
+		p.cron = nil
+	}
+	p.fileTriggers.closeAll()
 }
 
 func CreateSchedulePool(
@@ -484,6 +593,9 @@ func CreateSchedulePool(
 		taskPool:          taskPool,
 		keyInstaller:      keyInstaller,
 		encryptionService: encryptionService,
+	}
+	if taskPool != nil {
+		pool.starter = taskPool
 	}
 	pool.init()
 	pool.Refresh()

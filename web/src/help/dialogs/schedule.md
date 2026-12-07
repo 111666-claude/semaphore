@@ -163,6 +163,49 @@ Shown for a schedule that runs once.
 Deletes the schedule after its task has started. Leave it unticked to keep the schedule, turned
 off, so that you can set a new time and turn it on again.
 
+## File event trigger {#scheduleForm-fileTrigger}
+
+Shown for a **File event** schedule, created from the **File event** item of the **New Schedule**
+menu. Instead of a time expression, the schedule starts its template when a matching filesystem
+event happens in the watched directory.
+
+The trigger is optional and the server limits which directories may be watched: the
+administrator configures `schedule.file_trigger.allowed_roots` (or the
+`SEMAPHORE_SCHEDULE_FILE_TRIGGER_ALLOWED_ROOTS` environment variable, a JSON array). A path
+outside those roots — including a `..` escape or a symbolic link pointing outside — is refused
+when the schedule is saved and when it is reconciled. With no roots configured the file trigger
+is disabled and the form shows a warning.
+
+Several events in one burst (for example a file created and then written twice in quick
+succession) are merged into a single task after a short quiet period,
+`schedule.file_trigger.coalesce_delay` (default `500ms`). The trigger source is preserved on the
+task: its message names the event and the file path, and the task extra variables carry
+`semaphore_file_trigger` (the path, the first and distinct event kinds, the coalesced event
+count and timestamps), `semaphore_file_path` and `semaphore_file_event`.
+
+The watchers are rebuilt from the database when the Semaphore service starts, so monitoring
+resumes after a restart. A schedule that is disabled or deleted, or whose template is deleted,
+never starts a task. Cron and one-time schedules and manual runs are unaffected.
+
+## Watched directory {#scheduleForm-watchPath}
+
+The absolute path of the directory to watch. It must be equal to or inside one of the
+configured allowed roots; the hint lists the roots the server exposes. The watch is attached to
+this directory itself (its subdirectories are not watched separately). The server checks the
+boundary again while reconciling the pool.
+
+## Trigger on events {#scheduleForm-fileEvents}
+
+The event kinds that start the schedule. At least one is required:
+
+- **File created** (`create`): a new file appears in the watched directory.
+- **File written** (`write`): a file is written or its metadata changes; this also covers the
+  write events that accompany creating a file.
+- **File renamed** (`rename`): a file is renamed.
+- **File deleted** (`remove`): a file is removed.
+
+Events of unticked kinds are ignored and do not reset the coalescing window.
+
 ## Show cron format {#scheduleForm-rawCron}
 
 Shown for a cron schedule.

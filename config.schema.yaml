@@ -612,6 +612,33 @@ $defs:
     type: object
     properties:
       timezone: { type: string, default: UTC }
+      file_trigger:
+        $ref: "#/$defs/FileTriggerConfig"
+
+  FileTriggerConfig:
+    type: object
+    description: >-
+      Optional file-event trigger for schedules (schedule.type = "file").
+      When allowed_roots is empty the trigger is disabled: the schedule pool
+      starts no file watchers and the API rejects file-type schedules.
+    properties:
+      allowed_roots:
+        type: array
+        items: { type: string }
+        description: >-
+          The only directories a file-trigger schedule may watch. A schedule's
+          watch_path must be equal to or inside one of these absolute paths;
+          symlinks are resolved before the boundary check. Environment:
+          SEMAPHORE_SCHEDULE_FILE_TRIGGER_ALLOWED_ROOTS (JSON array).
+        examples: ["/srv/semaphore/watch"]
+      coalesce_delay:
+        type: string
+        default: 500ms
+        description: >-
+          Quiet period after the last matching event in a burst before the
+          coalesced burst starts one task. A Go duration string such as
+          "500ms" or "2s". Environment:
+          SEMAPHORE_SCHEDULE_FILE_TRIGGER_COALESCE_DELAY.
 
   DebuggingConfig:
     type: object

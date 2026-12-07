@@ -165,7 +165,61 @@
       </v-card-text>
     </v-card>
 
-    <div v-if="type === 'run_at'">
+    <div v-if="type === 'file'" data-testid="scheduleForm-fileTrigger">
+      <v-alert
+        v-if="!fileRoots.length"
+        color="warning"
+        variant="tonal"
+        density="compact"
+        class="mb-4"
+        data-testid="scheduleForm-fileNoRoots"
+      >
+        {{ $t('scheduleFileNoRoots') }}
+      </v-alert>
+
+      <v-text-field
+        v-model="item.watch_path"
+        :label="$t('scheduleFileWatchPath')"
+        :rules="watchPathRules"
+        required
+        :disabled="formSaving"
+        variant="outlined"
+        density="compact"
+        class="mb-2"
+        :hint="fileRoots.length ? $t('scheduleFileRootsHint', { roots: fileRoots.join(', ') }) : ''"
+        persistent-hint
+        data-testid="scheduleForm-watchPath"
+      ></v-text-field>
+
+      <div class="mt-2 mb-1" style="font-weight: bold; font-size: 13px">
+        {{ $t('scheduleFileEvents') }}
+      </div>
+      <div class="d-flex flex-wrap" data-testid="scheduleForm-fileEvents">
+        <v-checkbox
+          v-for="ev in FILE_EVENTS"
+          :key="ev.id"
+          v-model="fileEvents"
+          :value="ev.id"
+          :label="$t(ev.labelKey)"
+          :disabled="formSaving"
+          color="white"
+          class="mr-2 mt-0 ScheduleCheckbox"
+          :data-testid="`scheduleForm-fileEvent-${ev.id}`"
+        ></v-checkbox>
+      </div>
+
+      <v-alert
+        color="info"
+        variant="tonal"
+        density="compact"
+        class="mt-2"
+        data-testid="scheduleForm-fileCoalesceHint"
+      >
+        {{ $t('scheduleFileCoalesceHint') }}
+      </v-alert>
+    </div>
+
+    <div v-else-if="type === 'run_at'">
       <v-text-field
 
         v-model="runAtInput"
@@ -336,6 +390,7 @@
     </div>
 
     <div
+      v-if="type !== 'file'"
       class="ScheduleForm__nextRunTitle text-center mb-3"
       :class="{'mt-8': !rawCron, 'mt-3': rawCron}"
       style="color: limegreen; font-weight: bold;"
@@ -345,6 +400,7 @@
     </div>
 
     <v-table
+      v-if="type !== 'file'"
       class="TaskDetails__table text-sub mb-2"
       data-testid="scheduleForm-nextRun"
     >
@@ -613,6 +669,16 @@ const MINUTES = [
 
 const RUN_AT_FORMAT = 'YYYY-MM-DDTHH:mm';
 
+// The file event kinds the backend accepts (db.SupportedFileEvents).
+const FILE_EVENTS = [
+  { id: 'create', labelKey: 'scheduleFileEventCreate' },
+  { id: 'write', labelKey: 'scheduleFileEventWrite' },
+  { id: 'rename', labelKey: 'scheduleFileEventRename' },
+  { id: 'remove', labelKey: 'scheduleFileEventRemove' },
+];
+
+const DEFAULT_FILE_EVENTS = ['create', 'write'];
+
 function formatDateInTZ(date, tz) {
   if (date == null) {
     return '—';
@@ -679,6 +745,9 @@ export default {
       showInfo: true,
       cronFormatError: null,
       runAtInput: '',
+      // File-event trigger state (type === 'file').
+      FILE_EVENTS,
+      fileEvents: [...DEFAULT_FILE_EVENTS],
     };
   },
 
@@ -730,6 +799,14 @@ export default {
      * `workflow_schedules_management` (Pro) lets the user pick a workflow.
      */
     features: Object,
+    /**
+     * Directories the server allows file triggers to watch
+     * (`systemInfo.schedule_file_roots`); empty disables the feature.
+     */
+    fileRoots: {
+      type: Array,
+      default: () => [],
+    },
   },
 
   computed: {
@@ -757,6 +834,24 @@ export default {
 
       return [
         (v) => !!v || 'Run time is required',
+      ];
+    },
+
+    watchPathRules() {
+      return [
+        (v) => !!v || this.$t('scheduleFileWatchPathRequired'),
+        (v) => !v || (v.startsWith('/') ? true : this.$t('scheduleFileWatchPathAbsolute')),
+        (v) => {
+          if (!v || !this.fileRoots.length) {
+            return true; // the server reports the no-roots / boundary error
+          }
+          const normalized = v.replace(/\/+$/, '');
+          const inside = this.fileRoots.some((root) => {
+            const r = String(root).replace(/\/+$/, '');
+            return normalized === r || normalized.startsWith(`${r}/`);
+          });
+          return inside || this.$t('scheduleFilePathOutside', { roots: this.fileRoots.join(', ') });
+        },
       ];
     },
 
@@ -791,6 +886,8 @@ export default {
         delete_after_run: false,
         task_params: {},
         run_at: null,
+        watch_path: '',
+        file_events: [...DEFAULT_FILE_EVENTS],
       };
     },
 
@@ -969,6 +1066,19 @@ export default {
         this.item.task_params = {};
       }
 
+      if (this.type === 'file') {
+        if (!this.item.watch_path) {
+          this.item.watch_path = '';
+        }
+        this.fileEvents = Array.isArray(this.item.file_events) && this.item.file_events.length
+          ? [...this.item.file_events]
+          : [...DEFAULT_FILE_EVENTS];
+        if (!Array.isArray(this.item.file_events) || !this.item.file_events.length) {
+          this.item.file_events = [...DEFAULT_FILE_EVENTS];
+        }
+        return;
+      }
+
       if (this.item.run_at) {
         this.setRunAtInputFromItem();
       } else if (this.type === 'run_at') {
@@ -988,6 +1098,28 @@ export default {
         this.item.task_params = null;
       } else {
         this.item.workflow_id = null;
+      }
+
+      if (this.type === 'file') {
+        const watchPath = (this.item.watch_path || '').trim();
+        if (!watchPath) {
+          this.formError = this.$t('scheduleFileWatchPathRequired');
+          throw new Error(this.formError);
+        }
+        if (!watchPath.startsWith('/')) {
+          this.formError = this.$t('scheduleFileWatchPathAbsolute');
+          throw new Error(this.formError);
+        }
+        if (!this.fileEvents.length) {
+          this.formError = this.$t('scheduleFileEventsRequired');
+          throw new Error(this.formError);
+        }
+        this.item.watch_path = watchPath;
+        this.item.file_events = [...this.fileEvents];
+        this.item.cron_format = '';
+        this.item.run_at = null;
+        this.item.delete_after_run = false;
+        return;
       }
 
       if (this.type === 'run_at') {

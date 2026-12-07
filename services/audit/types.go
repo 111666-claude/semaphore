@@ -136,6 +136,7 @@ const (
 const (
 	TriggerAPI         = "api"
 	TriggerSchedule    = "schedule"
+	TriggerFileEvent   = "file_event"
 	TriggerIntegration = "integration"
 	TriggerAutorun     = "autorun"
 	TriggerWorkflow    = "workflow"

@@ -36,6 +36,8 @@ require (
 	modernc.org/sqlite v1.59.0
 )
 
+require github.com/fsnotify/fsnotify v1.10.1
+
 replace github.com/semaphoreui/semaphore/pro => ./pro
 
 require (

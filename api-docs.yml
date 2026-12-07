@@ -2176,7 +2176,19 @@ definitions:
         format: date-time
       type:
         type: string
-        enum: ['', 'run_at']
+        enum: ['', 'run_at', 'file']
+        description: 'Trigger kind: empty (cron), run_at (one-time), or file (filesystem event).'
+      watch_path:
+        type: string
+        description: 'For type=file: the absolute directory to watch. Must be inside one of the server-configured schedule.file_trigger.allowed_roots.'
+        example: /srv/semaphore/watch/inbox
+      file_events:
+        type: array
+        description: 'For type=file: event kinds that trigger the schedule. Supported: create, write, rename, remove.'
+        items:
+          type: string
+          enum: [create, write, rename, remove]
+        example: [create, write]
       task_params:
         $ref: '#/definitions/TaskPrams'
 
@@ -2206,7 +2218,15 @@ definitions:
         format: date-time
       type:
         type: string
-        enum: ['', 'run_at']
+        enum: ['', 'run_at', 'file']
+      watch_path:
+        type: string
+        description: The directory a type=file schedule watches, inside an allowed configured root.
+      file_events:
+        type: array
+        items:
+          type: string
+          enum: [create, write, rename, remove]
       task_params:
         $ref: '#/definitions/TaskPrams'
 

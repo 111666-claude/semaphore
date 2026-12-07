@@ -1402,7 +1402,7 @@ func taskCreateMetadata(trigger string, task db.Task) audit.TaskCreateMetadata {
 		meta.ParentTaskID = *task.BuildTaskID
 	}
 	switch trigger {
-	case audit.TriggerSchedule:
+	case audit.TriggerSchedule, audit.TriggerFileEvent:
 		if task.ScheduleID != nil {
 			meta.ScheduleID = *task.ScheduleID
 		}
